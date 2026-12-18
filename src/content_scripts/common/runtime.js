@@ -98,53 +98,14 @@ function RUNTIME(action, args, callback) {
 const runtime = (function() {
     const self = {
         conf: {
-            autoSpeakOnInlineQuery: false,
-            lastKeys: "",
-            // local part from settings
-            blocklistPattern: undefined,
-            lurkingPattern: undefined,
-            disabledOnActiveElementPattern: undefined,
+            lastKeys: [],
             smartCase: true,
             caseSensitive: false,
-            clickablePat: /(https?:\/\/|thunder:\/\/|magnet:)\S+/ig,
             clickableSelector: "",
             editableSelector: "div.CodeMirror-scroll,div.ace_content",
             cursorAtEndOfInput: true,
-            defaultLLMProvider: "ollama",
-            defaultSearchEngine: "g",
-            defaultVoice: "Daniel",
-            // Named system prompts for the LLM chat, switched to with `/agents` or
-            // opened straight into with `extra: {agent: "translator"}`. A definition
-            // is the prompt itself or an object carrying it under `systemPrompt`:
-            // `{translator: "You're a translator…"}`. The name "default" is reserved
-            // for the built-in prompt, so an agent defined under it is never used.
-            llmAgents: {},
-            // These three only ever read the page the user opened the chat on and
-            // take no destination, so they have nowhere to send anything and asking
-            // about them would be friction on the common case. `search_page` and
-            // `list_page_links` are served from the same snapshot as `read_page`
-            // and report strictly less of it, so confirming them while the whole
-            // page goes unasked would teach the user to approve rather than read.
-            // Every other tool reaches beyond that page, so it is confirmed until
-            // listed here.
-            llmAllowedTools: ["read_page", "search_page", "list_page_links"],
-            // How many tabs the LLM chat may hold open at once. Reaching it does not
-            // fail a call: the next `open_url` points the OLDEST of those tabs at the
-            // new address instead of opening one more, even when the model has not
-            // read that page to the end -- so a long conversation costs a bounded
-            // number of tabs, and the price of the bound is that a page can be taken
-            // away before it was finished with. A tab the user opened is never counted
-            // and never taken; one the chat opened and the user then navigated
-            // somewhere of their own is likewise never taken, but goes on counting,
-            // since it sits on the strip and in the chat's tab group because the chat
-            // put it there. llmtools.js `DEFAULT_MAX_LLM_TABS` carries this same number
-            // for a setting that is not a number at all.
-            llmMaxTabs: 5,
-            llmTranslateTarget: "auto",
             editableBodyCare: true,
             enableAutoFocus: true,
-            enableEmojiInsertion: false,
-            experiment: false,
             focusFirstCandidate: false,
             focusOnSaved: true,
             hintAlign: "center",
@@ -159,32 +120,26 @@ const runtime = (function() {
             omnibarMaxResults: 10,
             omnibarHistoryCacheSize: 100,
             omnibarPosition: "middle",
-            omnibarSuggestion: true,
+            omnibarSuggestion: false,
             omnibarSuggestionTimeout: 200,
             omnibarTabsQuery: {},
             pageUrlRegex: [],
             prevLinkRegex: /(\b(prev|previous)\b)|上页|上一页|前页|上頁|上一頁|前頁|<<|«/i,
             repeatThreshold: 9,
-            richHintsForKeystroke: 1000,
+            richHintsForKeystroke: 500,
             scrollFallback: false,
             scrollStepSize: 70,
             showModeStatus: false,
-            showProxyInStatusBar: false,
             smartPageBoundary: false,
             smoothScroll: true,
-            startToShowEmoji: 2,
             stealFocusOnLoad: true,
-            tabIndicesSeparator: "|",
-            tabsThreshold: 100,
-            verticalTabs: true,
             textAnchorPat: /(^[\n\r\s]*\S{3,}|\b\S{4,})/g,
             ignoredFrameHosts: ["https://tpc.googlesyndication.com"],
             scrollFriction: 0,
-            aceKeybindings: "vim",
             caretViewport: null,
-            mouseSelectToQuery: [],
-            useNeovim: false,
-            useLocalMarkdownAPI: true
+            translateTarget: "ko",
+            siteToggleKey: "<Alt-s>",
+            disabledOnActiveElementPattern: undefined,
         },
     }, _handlers = {};
     let _listening = false;

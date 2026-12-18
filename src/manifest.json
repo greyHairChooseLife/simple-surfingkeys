@@ -1,37 +1,19 @@
 {
     "manifest_version": 2,
-    "name": "Surfingkeys",
+    "name": "Surfingkeys Personal",
     "short_name": "Surfingkeys",
-    "description": "Rich shortcuts to click links/switch tabs/scroll, capture pages, use your browser like vim for productivity.",
+    "description": "Personal keyboard-driven browsing extension.",
     "icons": {
         "16": "icons/16.png",
         "48": "icons/48.png",
         "128": "icons/128.png"
-    },
-    "commands": {
-        "restartext": {
-            "description": "Restart this extenstion."
-        },
-        "previousTab": {
-            "description": "Go to the previous tab."
-        },
-        "nextTab": {
-            "description": "Go to the next tab."
-        },
-        "closeTab": {
-            "description": "Close the current tab."
-        },
-        "proxyThis": {
-            "description": "Toggle current site in autoproxy_hosts."
-        }
     },
     "browser_action": {
         "default_icon": {
             "16": "icons/16.png",
             "48": "icons/48.png"
         },
-        "default_title": "Surfingkeys",
-        "default_popup": "pages/popup.html"
+        "default_title": "Surfingkeys"
     },
     "author": "brook hong",
     "permissions": [
@@ -42,7 +24,6 @@
         "scripting",
         "storage",
         "sessions",
-        "downloads",
         "topSites",
         "clipboardRead",
         "clipboardWrite"
@@ -69,12 +50,12 @@
         }
     ],
     "web_accessible_resources": [
-        "pages/neovim.html",
-        "pages/emoji.tsv",
-        "pages/l10n.json",
-        "pages/frontend.html",
-        "pages/pdf_viewer.html",
-        "pages/shadow.css"
+        "pages/frontend.html"
     ],
+    "browser_specific_settings": {
+        "gecko": {
+            "id": "surfingkeys-personal@local"
+        }
+    },
     "content_security_policy": "script-src 'self'; object-src 'self'"
 }

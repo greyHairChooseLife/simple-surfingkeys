@@ -1,4 +1,5 @@
-import { RUNTIME, dispatchSKEvent, runtime, skChannelScope, skEventName } from './common/runtime.js';
+import { RUNTIME, dispatchSKEvent, runtime, skEventName } from './common/runtime.js';
+import { configToConf } from '../common/config.js';
 import Mode from './common/mode.js';
 import createNormal from './common/normal.js';
 import startScrollNodeObserver from './common/observer.js';
@@ -6,181 +7,182 @@ import createInsert from './common/insert.js';
 import createVisual from './common/visual.js';
 import createHints from './common/hints.js';
 import createClipboard from './common/clipboard.js';
-import {
-    applyUserSettings,
-    createElementWithContent,
-    generateQuickGuid,
-    getBrowserName,
-    getRealEdit,
-    htmlEncode,
-    initL10n,
-    isInUIFrame,
-    reportIssue,
-    setSanitizedContent,
-    showBanner,
-} from './common/utils.js';
 import createFront from './front.js';
 import createAPI from './common/api.js';
-import createDefaultMappings from './common/default.js';
+import createDefaultMappings, {applyAliases} from './common/default.js';
+import createZoomMode from './common/zoom.js';
+import { createKeyConfig } from './common/keyconfig.js';
+import { createSiteFeatures } from './common/site.js';
+import { createBlocks } from './common/block.js';
+import {
+    generateQuickGuid,
+    getRealEdit,
+    isEditable,
+    isInUIFrame,
+    showBanner,
+} from './common/utils.js';
 
-import KeyboardUtils from './common/keyboardUtils';
-
-/*
- * Apply custom key mappings for basic users, the input is like
- * {"a": "b", "b": "a", "c": "d"}
- */
-function applyBasicMappings(api, normal, mappings) {
-    const originKeys = new Set(Object.keys(mappings));
-    const originMappings = {};
-    for (const originKey in mappings) {
-        const newKey = mappings[originKey];
-        // current new key is one original key that will be overrode later
-        // we need save it some where first, since current map will lose it,
-        // such as the `a` in above example.
-        if (originKeys.has(newKey)) {
-            const target = normal.mappings.find(newKey);
-            if (target) {
-                originMappings[newKey] = target.meta;
-            }
-        }
-        if (newKey === "") {
-            normal.mappings.remove(originKey);
-        } else if (originMappings.hasOwnProperty(originKey)) {
-            normal.mappings.add(newKey, originMappings[originKey]);
-        } else {
-            api.map(newKey, originKey);
-        }
+function parseCssSections(text, names) {
+    const result = {};
+    names.forEach((name) => { result[name] = ""; });
+    if (!text) {
+        return result;
     }
+    const re = new RegExp('/\\*\\s*(' + names.join('|') + ')\\s*\\*/', 'ig');
+    if (!re.test(text)) {
+        names.forEach((name) => { result[name] = text.trim(); });
+        return result;
+    }
+    re.lastIndex = 0;
+    let current = null;
+    let lastIndex = 0;
+    let match;
+    while ((match = re.exec(text)) !== null) {
+        if (current) {
+            result[current] = text.slice(lastIndex, match.index).trim();
+        }
+        current = match[1].toLowerCase();
+        lastIndex = re.lastIndex;
+    }
+    if (current) {
+        result[current] = text.slice(lastIndex).trim();
+    }
+    return result;
 }
 
-function ensureRegex(regexName) {
-    const r = runtime.conf[regexName]
-    if (r && r.source && !(r instanceof RegExp)) {
-        runtime.conf[regexName] = new RegExp(r.source, r.flags);
+function applyRuntimeSettings(config) {
+    const conf = configToConf(config);
+    for (const key of Object.keys(conf)) {
+        runtime.conf[key] = conf[key];
     }
+    runtime.conf.translateTarget = (config.translate && config.translate.target) || "ko";
 }
 
-function applyRuntimeConf(normal) {
-    ensureRegex("prevLinkRegex");
-    ensureRegex("nextLinkRegex");
-    ensureRegex("clickablePat");
-    ensureRegex("textAnchorPat");
-    RUNTIME('getState', {
-        blocklistPattern: runtime.conf.blocklistPattern ? runtime.conf.blocklistPattern : undefined,
-        lurkingPattern: runtime.conf.lurkingPattern ? runtime.conf.lurkingPattern : undefined
-    }, function (resp) {
-        let state = resp.state;
-        if (state === "disabled") {
-            normal.disable();
-            dispatchSKEvent("front", ['showStatus', [undefined, undefined, undefined, ""]]);
-        } else if (state === "lurking") {
-            state = normal.startLurk();
+function applyConfig(modes, config) {
+    applyRuntimeSettings(config);
+
+    const featureGroups = {
+        dark_mode: ["normal.dark_mode_toggle"],
+        block_elements: ["normal.blocked_elements_unblock", "regional.block_element"],
+        inline_translate: ["visual.translate_word"],
+    };
+    modes.keyConfig.apply(config, featureGroups);
+
+    const siteToggleKey = config.keys && config.keys.normal ? config.keys.normal.site_toggle : "<Alt-s>";
+    if (siteToggleKey === false || siteToggleKey === "") {
+        Mode.specialKeys["<Alt-s>"] = [];
+    } else {
+        Mode.specialKeys["<Alt-s>"] = [siteToggleKey || "<Alt-s>"];
+    }
+    runtime.conf.siteToggleKey = siteToggleKey;
+
+    applyAliases(modes.api, config.aliases);
+
+    const contents = config.styleContents || {};
+    if (contents.hints) {
+        const hintsSections = parseCssSections(contents.hints, ["click", "text"]);
+        if (hintsSections.click !== undefined) {
+            modes.hints.style(hintsSections.click);
+        }
+        if (hintsSections.text !== undefined) {
+            modes.hints.style(hintsSections.text, "text");
+        }
+    }
+    if (contents.visual) {
+        const parsed = parseCssSections(contents.visual, ["marks", "cursor"]);
+        if (parsed.marks) {
+            modes.visual.style("marks", parsed.marks);
+        }
+        if (parsed.cursor) {
+            modes.visual.style("cursor", parsed.cursor);
+        }
+    }
+
+    modes.site.init(config);
+    modes.blocks.setEnabled(config.features.block_elements !== false);
+    modes.front.applyConfig(config);
+}
+
+function applyState(modes) {
+    RUNTIME('getState', null, function(resp) {
+        if (resp && resp.state === "disabled") {
+            modes.normal.disable();
         } else {
-            if (document.contentType === "application/pdf" && !resp.noPdfViewer) {
-                _browser.usePdfViewer();
-            } else {
-                normal.enable();
-            }
+            modes.normal.enable();
             Mode.showStatus();
         }
-
         if (window === top) {
             RUNTIME('setSurfingkeysIcon', {
-                status: state
+                status: (resp && resp.state === "disabled") ? "disabled" : "enabled",
             });
-            var proxyMode = "";
-            if (state === "enabled" && runtime.conf.showProxyInStatusBar && resp.proxyMode) {
-                proxyMode = resp.proxyMode;
-                if (["byhost", "always"].indexOf(resp.proxyMode) !== -1) {
-                    proxyMode = "{0}: {1}".format(resp.proxyMode, resp.proxy);
-                }
-            }
-            dispatchSKEvent("front", ['showStatus', [undefined, undefined, undefined, proxyMode]]);
         }
     });
 }
 
-const userConfPromise = new Promise(function (resolve, reject) {
-    document.addEventListener(skEventName("settingsFromSnippetsLoaded"), () => {
-        resolve(runtime.conf);
-    }, {once: true});
-});
-
-function applySettings(api, normal, rs) {
-    for (var k in rs) {
-        if (runtime.conf.hasOwnProperty(k)) {
-            runtime.conf[k] = rs[k];
+function loadConfig(modes) {
+    RUNTIME('getConfig', null, function(resp) {
+        if (resp && resp.config) {
+            applyConfig(modes, resp.config);
         }
-    }
-    if ('findHistory' in rs) {
-        runtime.conf.lastQuery = rs.findHistory.length ? rs.findHistory[0] : "";
-    }
-    if (!rs.showAdvanced) {
-        if (rs.basicMappings) {
-            applyBasicMappings(api, normal, rs.basicMappings);
-        }
-        if (rs.disabledSearchAliases) {
-            for (const key in rs.disabledSearchAliases) {
-                api.removeSearchAlias(key);
-            }
-        }
-    } else if (!rs.isMV3 && rs.snippets && !document.location.href.startsWith(chrome.runtime.getURL("/"))) {
-        var settings = {}, error = "";
-        try {
-            (new Function('settings', 'api', rs.snippets))(settings, api);
-        } catch (e) {
-            error = e.toString();
-        }
-        applyUserSettings({settings, error});
-    }
-
-    applyRuntimeConf(normal);
-    document.addEventListener(skEventName("settingsFromSnippetsLoaded"), () => {
-        applyRuntimeConf(normal);
-    }, {once: true});
+        applyState(modes);
+    });
 }
 
 function _initModules() {
+    const blocks = createBlocks();
+    blocks.apply();
+    const site = createSiteFeatures();
+    const zoom = createZoomMode();
     const clipboard = createClipboard();
     const insert = createInsert();
     const normal = createNormal(insert);
     normal.enter();
     startScrollNodeObserver(normal);
-    const hints = createHints(insert, normal, clipboard);
+    const hints = createHints(insert, normal, clipboard, blocks);
     const visual = createVisual(clipboard, hints);
-    const front = createFront(insert, normal, hints, visual, _browser);
+    const front = createFront(insert, normal, hints, visual);
+    const api = createAPI(clipboard, insert, normal, hints, visual, front, {});
 
-    const api = createAPI(clipboard, insert, normal, hints, visual, front, _browser);
-    createDefaultMappings(api, clipboard, insert, normal, hints, visual, front, _browser);
-    if (typeof(_browser.plugin) === "function") {
-        _browser.plugin({ front });
-    }
-
-    dispatchSKEvent('defaultSettingsLoaded', {normal, api});
-    RUNTIME('getSettings', null, function(response) {
-        var rs = response.settings;
-        applySettings(api, normal, rs);
-        front.syncConfToUI(['useNeovim']);
-        const disabledSearchAliases = rs.disabledSearchAliases;
-        const getUsage = front.getUsage;
-        const frontCommand = front.command;
-        dispatchSKEvent('userSettingsLoaded', {settings: rs, disabledSearchAliases, getUsage, frontCommand});
-        settingsApplied = true;
-        maybeStartUserScript();
+    createDefaultMappings(api, clipboard, insert, normal, hints, visual, front, {
+        zoom,
+        site,
+        blocks,
+        textAnchorPat: runtime.conf.textAnchorPat,
     });
-    return {
+
+    const modesMap = {
         normal,
+        visual,
+        insert,
+        zoom_mode: zoom,
+        regional: hints.regional,
+    };
+    const keyConfig = createKeyConfig(modesMap);
+
+    const modes = {
+        normal,
+        insert,
+        visual,
+        hints,
         front,
         api,
+        zoom,
+        site,
+        blocks,
+        keyConfig,
     };
+    loadConfig(modes);
+    return modes;
 }
-
 
 function _initContent(modes) {
     window.frameId = generateQuickGuid();
-    runtime.on('settingsUpdated', response => {
-        var rs = response.settings;
-        applySettings(modes.api, modes.normal, rs);
+    runtime.on('settingsUpdated', function(msg) {
+        if (msg.configChanged) {
+            loadConfig(modes);
+        } else if (msg.blocklistChanged) {
+            applyState(modes);
+        }
     });
 
     if (runtime.conf.stealFocusOnLoad && !isInUIFrame()
@@ -195,144 +197,40 @@ window.getFrameId = function () {
         && document.body && document.body.childElementCount > 0
         && runtime.conf.ignoredFrameHosts.indexOf(window.origin) === -1
         && (!window.frameElement || (parseInt("0" + getComputedStyle(window.frameElement).zIndex) >= 0
-            && window.frameElement.offsetWidth > 16 && window.frameElement.offsetWidth > 16))
+            && window.frameElement.offsetWidth > 16 && window.frameElement.offsetHeight > 16))
     ) {
         _initContent(_initModules());
     }
     return window.frameId;
 };
 
-/*
- * Starting the user script holding a Chrome MV3 user's snippets. It runs in this
- * same document but in a JS world of its own, reaching this one only over the
- * DOM-event channels, and only once it has the scope those are named after.
- *
- * So each side waits for the other, in whichever order they happen: announcing
- * readiness rather than starting the snippets on a timer is what keeps a slow scope
- * round trip from dropping them silently, and waiting for the settings keeps this
- * frame's stored values from landing on top of what the snippets just set.
- */
-let userScriptListening = false, settingsApplied = false, userScriptStarted = false;
-function maybeStartUserScript() {
-    if (userScriptListening && settingsApplied && !userScriptStarted) {
-        userScriptStarted = true;
-        dispatchSKEvent('user', ["runUserScript"]);
-    }
-}
-document.addEventListener(skEventName("userScriptListening"), () => {
-    userScriptListening = true;
-    maybeStartUserScript();
-});
-// Answered from whichever frame the user script asked in, so it is registered here
-// at load rather than with the modes: a frame's modes only boot on first focus or
-// keystroke, and the scope is the same either way. Registering it makes this frame a
-// receiving end for background messages, hence only where a user script exists to
-// ask -- the chromium build, the only one that registers one.
-if (chrome.runtime.getManifest().manifest_version === 3) {
-    runtime.on('getChannelScope', function(msg, sender, response) {
-        // Synchronous: runtime.js's listener does not hold the channel open.
-        response({scope: skChannelScope()});
-    });
-}
-
-Mode.init(window === top ? undefined : ()=> {
+Mode.init(window === top ? undefined : () => {
     window.addEventListener("focus", () => {
         getFrameId();
     }, {once: true});
 });
 
-let _browser;
-function start(browser) {
-    _browser = browser || {
-        usePdfViewer: () => {},
-        readText: () => {},
-    };
+function start() {
     if (window === top) {
-        new Promise((r, j) => {
-            if (window.location.href === chrome.runtime.getURL("/pages/options.html")) {
-                import(/* webpackIgnore: true */ './pages/options.js').then((optionsLib) => {
-                    optionsLib.default(
-                        RUNTIME,
-                        KeyboardUtils,
-                        Mode,
-                        createElementWithContent,
-                        getBrowserName,
-                        htmlEncode,
-                        initL10n,
-                        reportIssue,
-                        setSanitizedContent,
-                        showBanner);
-                    r(_initModules());
-                });
-            } else {
-                r(_initModules());
-            }
-        }).then((modes) => {
-            _initContent(modes);
-            runtime.on('titleChanged', function() {
-                Mode.checkEventListener(() => {
-                    modes.front.detach();
-                    modes = _initModules();
-                    _initContent(modes);
-                    modes.front.attach();
-                });
-            });
-            runtime.on('tabActivated', function() {
-                modes.front.attach();
-            });
-            runtime.on('tabDeactivated', function() {
-                modes.front.detach();
-            });
-            runtime.on('setScrollPos', function(msg, sender, response) {
-                setTimeout(() => {
-                    document.scrollingElement.scrollLeft = msg.scrollLeft;
-                    document.scrollingElement.scrollTop = msg.scrollTop;
-                }, 1000);
-            });
-            runtime.on('showBanner', function(msg, sender, response) {
-                showBanner(msg.message, 3000);
-            });
-            document.addEventListener(skEventName("ensureFrontEnd"), function(evt) {
-                modes.front.attach();
-            });
-
-            RUNTIME('tabURLAccessed', {
-                title: document.title,
-                url: window.location.href
-            }, function (resp) {
-
-                if (resp.index > 0) {
-                    var showTabIndexInTitle = function () {
-                        skipObserver = true;
-                        userConfPromise.then(function(conf) {
-                            document.title = myTabIndex + conf.tabIndicesSeparator + originalTitle;
-                        });
-                    };
-
-                    var myTabIndex = resp.index,
-                        skipObserver = false,
-                        originalTitle = document.title;
-
-                    new MutationObserver(function (mutationsList) {
-                        if (skipObserver) {
-                            skipObserver = false;
-                        } else {
-                            originalTitle = document.title;
-                            showTabIndexInTitle();
-                        }
-                    }).observe(document.querySelector("title"), { childList: true });;
-
-                    showTabIndexInTitle();
-
-                    runtime.on('tabIndexChange', function(msg, sender, response) {
-                        if (msg.index !== myTabIndex) {
-                            myTabIndex = msg.index;
-                            showTabIndexInTitle();
-                        }
-                    });
-                }
-            });
-
+        const modes = _initModules();
+        _initContent(modes);
+        runtime.on('tabActivated', function() {
+            modes.front.attach();
+        });
+        runtime.on('tabDeactivated', function() {
+            modes.front.detach();
+        });
+        runtime.on('setScrollPos', function(msg) {
+            setTimeout(() => {
+                document.scrollingElement.scrollLeft = msg.scrollLeft;
+                document.scrollingElement.scrollTop = msg.scrollTop;
+            }, 1000);
+        });
+        runtime.on('showBanner', function(msg) {
+            showBanner(msg.message, 3000);
+        });
+        document.addEventListener(skEventName("ensureFrontEnd"), function() {
+            modes.front.attach();
         });
     } else {
         document.addEventListener(skEventName("iframeBoot"), () => {

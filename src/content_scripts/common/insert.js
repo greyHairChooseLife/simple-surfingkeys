@@ -6,12 +6,10 @@ import {
     createElementWithContent,
     getRealEdit,
     isEditable,
-    llmRequest,
     locateFocusNode,
     scrollIntoViewIfNeeded,
     setSanitizedContent,
 } from './utils.js';
-import CursorPrompt from './cursorPrompt';
 
 function createInsert() {
     var self = new Mode("Insert");
@@ -61,26 +59,35 @@ function createInsert() {
     self.mappings.add(KeyboardUtils.encodeKeystroke("<Ctrl-e>"), {
         annotation: "Move the cursor to the end of the line",
         feature_group: 15,
+        feature: "line_end",
         code: moveCursorEOL
     });
-    const keyToBOL = KeyboardUtils.platform === "Windows" ? "<Ctrl-f>" : "<Ctrl-a>";
-    self.mappings.add(KeyboardUtils.encodeKeystroke(keyToBOL), {
+    function moveCursorBOL() {
+        var element = getRealEdit();
+        if (element.setSelectionRange !== undefined) {
+            element.setSelectionRange(0, 0);
+        } else {
+            // for contenteditable div
+            var selection = document.getSelection();
+            selection.setPosition(selection.focusNode, 0);
+        }
+    }
+    self.mappings.add(KeyboardUtils.encodeKeystroke("<Ctrl-a>"), {
         annotation: "Move the cursor to the beginning of the line",
         feature_group: 15,
-        code: function() {
-            var element = getRealEdit();
-            if (element.setSelectionRange !== undefined) {
-                element.setSelectionRange(0, 0);
-            } else {
-                // for contenteditable div
-                var selection = document.getSelection();
-                selection.setPosition(selection.focusNode, 0);
-            }
-        }
+        feature: "line_start",
+        code: moveCursorBOL
+    });
+    self.mappings.add(KeyboardUtils.encodeKeystroke("<Home>"), {
+        annotation: "Move the cursor to the beginning of the line",
+        feature_group: 15,
+        feature: "line_start_alt",
+        code: moveCursorBOL
     });
     self.mappings.add(KeyboardUtils.encodeKeystroke("<Ctrl-u>"), {
         annotation: "Delete all entered characters before the cursor",
         feature_group: 15,
+        feature: "delete_to_line_start",
         code: function() {
             var element = getRealEdit();
             if (element.setSelectionRange !== undefined) {
@@ -96,6 +103,7 @@ function createInsert() {
     self.mappings.add(KeyboardUtils.encodeKeystroke("<Alt-b>"), {
         annotation: "Move the cursor Backward 1 word",
         feature_group: 15,
+        feature: "word_backward",
         code: function() {
             var element = getRealEdit();
             if (element.setSelectionRange !== undefined) {
@@ -110,6 +118,7 @@ function createInsert() {
     self.mappings.add(KeyboardUtils.encodeKeystroke("<Alt-f>"), {
         annotation: "Move the cursor Forward 1 word",
         feature_group: 15,
+        feature: "word_forward",
         code: function() {
             var element = getRealEdit();
             if (element.setSelectionRange !== undefined) {
@@ -124,6 +133,7 @@ function createInsert() {
     self.mappings.add(KeyboardUtils.encodeKeystroke("<Alt-w>"), {
         annotation: "Delete a word backwards",
         feature_group: 15,
+        feature: "delete_word_backward",
         code: function() {
             var element = getRealEdit();
             if (element.setSelectionRange !== undefined) {
@@ -144,6 +154,7 @@ function createInsert() {
     self.mappings.add(KeyboardUtils.encodeKeystroke("<Alt-d>"), {
         annotation: "Delete a word forwards",
         feature_group: 15,
+        feature: "delete_word_forward",
         code: function() {
             var element = getRealEdit();
             if (element.setSelectionRange !== undefined) {
@@ -161,76 +172,29 @@ function createInsert() {
             }
         }
     });
+    function exitInsert() {
+        getRealEdit().blur();
+        self.exit();
+    }
+    function escStopPropagation(key) {
+        // return true only if bind key is not an ASCII key
+        // so that imap(',,', "<Esc>") won't leave a comma in input
+        return key.charCodeAt(0) < 256;
+    }
     self.mappings.add(KeyboardUtils.encodeKeystroke("<Esc>"), {
         annotation: "Exit insert mode",
         feature_group: 15,
-        stopPropagation: function(key) {
-            // return true only if bind key is not an ASCII key
-            // so that imap(',,', "<Esc>") won't leave a comma in input
-            return key.charCodeAt(0) < 256;
-        },
-        code: function() {
-            getRealEdit().blur();
-            self.exit();
-        }
+        feature: "esc",
+        stopPropagation: escStopPropagation,
+        code: exitInsert
     });
-
-    self.mappings.add(KeyboardUtils.encodeKeystroke("<Ctrl-g>"), {
-        annotation: "Correct grammar of the input with LLM",
+    self.mappings.add(KeyboardUtils.encodeKeystroke(";j"), {
+        annotation: "Exit insert mode",
         feature_group: 15,
-        code: function() {
-            const element = getRealEdit();
-            const text = element.value !== undefined ? element.value : element.innerText;
-            if (!text || !text.trim()) {
-                return;
-            }
-            const messages = [
-                {role: "system", content: "You are a grammar checker. Correct grammar errors in the given text and reply with only the corrected text, keeping the original wording and tone."},
-                {role: "user", content: text}
-            ];
-            let corrected = "";
-            llmRequest(messages, (chunk) => {
-                corrected += chunk;
-            }, () => {
-                corrected = corrected.trim();
-                if (element.setSelectionRange !== undefined) {
-                    element.value = corrected;
-                } else {
-                    element.innerText = corrected;
-                }
-            });
-        }
+        feature: "escape",
+        stopPropagation: escStopPropagation,
+        code: exitInsert
     });
-
-    const emojiURL = chrome.runtime.getURL("pages/emoji.tsv");
-    const emojiPrompt = new CursorPrompt((c) => {
-        const ee = c.split("\t");
-        const parsedUnicodeEmoji = String.fromCodePoint.apply(null, ee[0].split(','));
-        return "<div><span>{0}</span>{1}</div>".format(parsedUnicodeEmoji, ee[1]);
-    }, (elm) => {
-        return elm.firstElementChild.innerText;
-    }, () => new Promise((r) => {
-        fetch(emojiURL)
-            .then(res => Promise.all([res.text()]))
-            .then(res => {
-                r(res[0].split("\n"));
-            });
-    }));
-
-    self.enableEmojiInsertion = () => {
-        self.mappings.add(":", {
-            annotation: "Input emoji",
-            feature_group: 15,
-            stopPropagation: function() {
-                return false;
-            },
-            code: function() {
-                setTimeout(() => {
-                    emojiPrompt.activate(getRealEdit(), undefined, runtime.conf.startToShowEmoji, -1);
-                }, 100);
-            }
-        });
-    };
 
     self.addEventListener('keydown', function(event) {
         if (event.key && event.key.charCodeAt(0) > 127) {
