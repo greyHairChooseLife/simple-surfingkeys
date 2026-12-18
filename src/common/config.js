@@ -41,6 +41,16 @@ export const DEFAULT_CONFIG = {
         target: "ko",
     },
     aliases: {
+        google: {
+            key: "g",
+            name: "google",
+            url: "https://www.google.com/search?q=",
+        },
+        duckduckgo: {
+            key: "d",
+            name: "duckduckgo",
+            url: "https://duckduckgo.com/?q=",
+        },
         reddit: {
             key: "r",
             name: "reddit",
@@ -89,7 +99,6 @@ export const DEFAULT_CONFIG = {
             mark_add: "m",
             mark_jump: "'",
             url_open_current: "o",
-            url_open_new: "O",
             bookmarks_open: "b",
             history_open: "H",
             tab_previous: "<Alt-h>",
@@ -111,6 +120,7 @@ export const DEFAULT_CONFIG = {
             copy_table_column: "yc",
             copy_table_columns: "ymc",
             copy_window_tab_urls: "yY",
+            download_image: ";di",
             zoom_enter_in: "zi",
             zoom_enter_out: "zo",
             zoom_reset: "zr",

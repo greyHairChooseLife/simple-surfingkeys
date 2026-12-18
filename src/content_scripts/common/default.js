@@ -139,14 +139,11 @@ export default function(api, clipboard, insert, normal, hints, visual, front, ex
     bindNormal('url_open_current', 'o', '#8Open URL in current tab', function() {
         front.openOmnibar({type: "URLs", tabbed: false});
     });
-    bindNormal('url_open_new', 'O', '#8Open URL in new tab', function() {
-        front.openOmnibar({type: "URLs", tabbed: true});
-    });
     bindNormal('bookmarks_open', 'b', '#8Open a bookmark', function() {
-        front.openOmnibar({type: "Bookmarks"});
+        front.openOmnibar({type: "Bookmarks", tabbed: false});
     });
     bindNormal('history_open', 'H', '#8Open URL from history', function() {
-        front.openOmnibar({type: "History"});
+        front.openOmnibar({type: "History", tabbed: false});
     });
 
     // --- Tabs and navigation -----------------------------------------------
@@ -249,6 +246,11 @@ export default function(api, clipboard, insert, normal, hints, visual, front, ex
             }
             clipboard.write(rows.join("\n"));
         }, {multipleHits: true});
+    });
+    bindNormal('download_image', ';di', '#7Download image', function() {
+        hints.create('img', function(element) {
+            RUNTIME('download', {url: element.src});
+        });
     });
     bindNormal('copy_window_tab_urls', 'yY', "#7Copy all tabs' urls in current window", function() {
         RUNTIME('getTabs', {queryInfo: {currentWindow: true}, byIndex: true}, function(response) {

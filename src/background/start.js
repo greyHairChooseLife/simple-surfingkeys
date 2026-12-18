@@ -444,33 +444,6 @@ self.jumpVIMark = function(message, sender, sendResponse) {
     });
 };
 
-self.getTopSites = function(message, sender, sendResponse) {
-    if (chrome.topSites) {
-        chrome.topSites.get((urls) => {
-            urls = urls ? filterByTitleOrUrl(urls, message.query, false) : [];
-            _response(message, sendResponse, {urls});
-        });
-    } else {
-        _response(message, sendResponse, {urls: []});
-    }
-};
-
-self.getAllURLs = function(message, sender, sendResponse) {
-    chrome.bookmarks.search(message.query || "", (bookmarkItems) => {
-        let urls = bookmarkItems || [];
-        const requestCount = message.maxResults || 100;
-        const maxResults = requestCount - urls.length;
-        if (maxResults > 0) {
-            getLatestHistoryItem(message.query || "", maxResults, (historyItems) => {
-                urls = urls.concat(historyItems);
-                _response(message, sendResponse, {urls});
-            }, true);
-        } else {
-            _response(message, sendResponse, {urls: urls.slice(0, requestCount)});
-        }
-    });
-};
-
 self.getTabs = function(message, sender, sendResponse) {
     let queryInfo = Object.assign({}, message.queryInfo || {});
     if (queryInfo.currentWindow && sender.tab) {
@@ -489,6 +462,18 @@ self.getTabs = function(message, sender, sendResponse) {
         }
         _response(message, sendResponse, {tabs: list});
     });
+};
+
+self.download = function(message, sender, sendResponse) {
+    try {
+        chrome.downloads.download({
+            url: message.url,
+            filename: message.filename,
+            saveAs: message.saveAs,
+        }, () => void chrome.runtime.lastError);
+    } catch (e) {
+        // downloads API unavailable
+    }
 };
 
 self.getHistory = function(message, sender, sendResponse) {

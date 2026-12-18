@@ -79,9 +79,10 @@ extension asks the host for a stamp and reloads the config only when a file chan
 
 ### Search aliases
 
-- `sr`, `sy`, `sw`: search current selection/clipboard with reddit/youtube/wikipedia
+- `sg`, `sd`, `sr`, `sy`, `sw`: search current selection/clipboard with google/duckduckgo/reddit/youtube/wikipedia
 - `o`, then type alias and press space inside the omnibar: switch the omnibar to that search engine
   (for example `o`, `r`, <kbd>Space</kbd>, `query`)
+- `o` lists open tabs (selecting focuses the tab), and typing a non-URL query falls back to Google
 
 Direct `or`/`oy`/`ow` normal mappings are omitted because `o` itself opens the URL omnibar;
 the omnibar alias expansion gives the same flow without a prefix conflict.
@@ -104,8 +105,8 @@ Normal mode:
 | `v` | visual mode |
 | `/` `n` `N` `*` | find, next, previous, find selection |
 | `m` `'` | vim mark add/jump |
-| `o` `O` | URL omnibar current/new tab |
-| `b` `H` | bookmarks/history omnibar |
+| `o` | omnibar: open tabs, or typed URL/query |
+| `b` `H` | bookmarks/history omnibar (Enter current tab, Shift+Enter new tab) |
 | `Alt-h` `Alt-l` | previous/next tab |
 | `J` `K` | history back/forward |
 | `r` | reload |
@@ -115,6 +116,7 @@ Normal mode:
 | `yy` `ya` `yv` | copy URL, link URL, element text |
 | `yc` `ymc` | copy table column / columns |
 | `yY` | copy URLs of all tabs in current window |
+| `;di` | download image (hint select) |
 | `zi` `zo` | enter zoom mode (repeat `i`/`o`, `r` reset, `Esc` exit) |
 | `zr` | reset zoom |
 | `Alt-Enter` | fullscreen toggle |

@@ -230,13 +230,15 @@ function createOmnibar(front, clipboard) {
 
     self.createURLItem = function(b, rxp) {
         b.title = (b.title && b.title !== "") ? b.title : safeDecodeURI(b.url);
-        var type = "🔥", additional = "";
+        var type = "", additional = "";
         if (b.hasOwnProperty('lastVisitTime')) {
             type = "🕜";
             additional = `<span class=omnibar_timestamp># ${timeStampString(b.lastVisitTime)}</span>`;
         } else if (b.hasOwnProperty('dateAdded')) {
             type = "⭐";
             additional = `<span class=omnibar_folder>@ ${b.folderTitle || ""}</span>`;
+        } else if (b.id !== undefined && b.windowId !== undefined) {
+            type = "▣";
         }
         var li = createElementWithContent('li', `<div class="icon">${type}</div>`);
         li.appendChild(createElementWithContent('div',
@@ -244,6 +246,9 @@ function createOmnibar(front, clipboard) {
             {"class": "text-container"}));
         li.url = b.url;
         li._item = b;
+        if (b.id !== undefined && b.windowId !== undefined) {
+            li.tabInfo = {tabId: b.id, windowId: b.windowId};
+        }
         return li;
     };
 
@@ -310,7 +315,12 @@ function createOmnibar(front, clipboard) {
             if (li) {
                 ul.append(li);
                 li.onclick = () => {
-                    if (li.url) {
+                    if (li.tabInfo) {
+                        RUNTIME("focusTab", {
+                            windowId: li.tabInfo.windowId,
+                            tabId: li.tabInfo.tabId
+                        });
+                    } else if (li.url) {
                         RUNTIME("openLink", {
                             tab: {
                                 tabbed: true,
@@ -359,6 +369,13 @@ function createOmnibar(front, clipboard) {
         let fi = self.resultsDiv.querySelector('li.focused');
         let url;
         const inputValue = self.input.value;
+        if (fi && fi.tabInfo) {
+            RUNTIME("focusTab", {
+                windowId: fi.tabInfo.windowId,
+                tabId: fi.tabInfo.tabId
+            });
+            return this.activeTab;
+        }
         if (fi) {
             url = fi.url;
         }
@@ -405,7 +422,7 @@ function createOmnibar(front, clipboard) {
             self.resultsDiv.remove();
             ui.append(self.resultsDiv);
         }
-        self.tabbed = (args.tabbed !== undefined) ? args.tabbed : true;
+        self.tabbed = (args.tabbed !== undefined) ? args.tabbed : false;
         self.input.focus();
         self.enter();
         if (args.pref) {
@@ -458,19 +475,8 @@ function createOmnibar(front, clipboard) {
                 queryInfo: runtime.conf.omnibarTabsQuery
             }, function(response) {
                 let results = response.tabs || [];
-                RUNTIME("getTopSites", null, function(resp) {
-                    results = results.concat(resp.urls || []);
-                    results = filterByTitleOrUrl(results, self.input.value, runtime.getCaseSensitive(self.input.value));
-                    self.listBookmarkFolders(function() {
-                        RUNTIME('getAllURLs', {
-                            maxResults: self.getHistoryCacheSize() - results.length,
-                            query: self.input.value
-                        }, function(all) {
-                            results = results.concat(all.urls || []);
-                            resolve(results);
-                        });
-                    });
-                });
+                results = filterByTitleOrUrl(results, self.input.value, runtime.getCaseSensitive(self.input.value));
+                resolve(results);
             });
         });
     }));
