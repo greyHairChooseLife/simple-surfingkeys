@@ -40,6 +40,9 @@ export const DEFAULT_CONFIG = {
     translate: {
         target: "ko",
     },
+    bookmarks: {
+        save_folder: "Bookmarks bar",
+    },
     aliases: {
         google: {
             key: "g",
@@ -100,6 +103,7 @@ export const DEFAULT_CONFIG = {
             mark_jump: "'",
             url_open_current: "o",
             bookmarks_open: "b",
+            add_bookmark: "ab",
             history_open: "H",
             tab_previous: "<Alt-h>",
             tab_next: "<Alt-l>",
@@ -226,6 +230,10 @@ export function mergeConfig(parsed) {
 
     if (isPlainObject(parsed.translate) && typeof parsed.translate.target === "string") {
         config.translate.target = parsed.translate.target;
+    }
+
+    if (isPlainObject(parsed.bookmarks) && typeof parsed.bookmarks.save_folder === "string" && parsed.bookmarks.save_folder.trim()) {
+        config.bookmarks.save_folder = parsed.bookmarks.save_folder;
     }
 
     if (isPlainObject(parsed.aliases)) {

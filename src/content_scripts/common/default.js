@@ -145,6 +145,22 @@ export default function(api, clipboard, insert, normal, hints, visual, front, ex
     bindNormal('history_open', 'H', '#8Open URL from history', function() {
         front.openOmnibar({type: "History", tabbed: false});
     });
+    bindNormal('add_bookmark', 'ab', '#8Bookmark current page', function() {
+        RUNTIME('createBookmark', {
+            page: {
+                url: window.location.href,
+                title: document.title,
+            }
+        }, function(resp) {
+            if (resp && resp.error) {
+                showBanner("Bookmark failed: " + resp.error);
+            } else if (resp && resp.existed) {
+                showBanner("Already bookmarked: " + (resp.folder || ""));
+            } else if (resp && resp.bookmark) {
+                showBanner("Bookmarked: " + (resp.folder || ""));
+            }
+        });
+    });
 
     // --- Tabs and navigation -----------------------------------------------
     bindNormal('tab_previous', '<Alt-h>', '#3Go one tab left', function() {

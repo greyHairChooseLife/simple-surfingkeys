@@ -236,7 +236,6 @@ function createOmnibar(front, clipboard) {
             additional = `<span class=omnibar_timestamp># ${timeStampString(b.lastVisitTime)}</span>`;
         } else if (b.hasOwnProperty('dateAdded')) {
             type = "⭐";
-            additional = `<span class=omnibar_folder>@ ${b.folderTitle || ""}</span>`;
         } else if (b.id !== undefined && b.windowId !== undefined) {
             type = "▣";
         }
@@ -394,16 +393,6 @@ function createOmnibar(front, clipboard) {
         return this.activeTab;
     };
 
-    self.listBookmarkFolders = function(cb) {
-        RUNTIME('getBookmarkFolders', null, function(response) {
-            const bookmarkFolders = {};
-            (response.folders || []).forEach((f) => {
-                bookmarkFolders[f.id] = f;
-            });
-            cb && cb(response, bookmarkFolders);
-        });
-    };
-
     var _savedArgs;
     ui.onShow = function(args) {
         handler = handlers[args.type];
@@ -492,74 +481,23 @@ function OpenBookmarks(omnibar) {
     const self = {
         prompt: `bookmark${separatorHtml}`,
     };
-    let currentFolderId;
-    const inFolder = [];
 
-    function onFolderUp() {
-        const fl = inFolder.pop();
-        if (fl && fl.folderId) {
-            currentFolderId = fl.folderId;
-        } else {
-            currentFolderId = undefined;
-        }
-        self.prompt = fl ? fl.prompt : `bookmark${separatorHtml}`;
-        setSanitizedContent(omnibar.promptSpan, self.prompt);
-        RUNTIME('getBookmarks', {parentId: currentFolderId}, self.onResponse);
+    function queryAndList() {
+        const query = omnibar.input.value;
+        RUNTIME('getBookmarks', {
+            query,
+            caseSensitive: runtime.getCaseSensitive(query),
+        }, function(response) {
+            omnibar.listURLs(response.bookmarks || [], false);
+        });
     }
 
-    self.openFolder = function(folderId, folderName) {
-        inFolder.push({prompt: self.prompt, folderId: currentFolderId});
-        self.prompt = folderName + separator;
-        setSanitizedContent(omnibar.promptSpan, self.prompt);
-        omnibar.input.value = "";
-        currentFolderId = folderId;
-        RUNTIME('getBookmarks', {parentId: currentFolderId}, self.onResponse);
-    };
-
-    self.onEnter = function() {
-        const fi = omnibar.resultsDiv.querySelector('li.focused');
-        if (fi && fi.folderId) {
-            self.openFolder(fi.folderId, fi.folder_name);
-            return false;
-        }
-        return omnibar.openFocused.call(self);
-    };
-
     self.onOpen = function() {
-        omnibar.listBookmarkFolders(function() {
-            RUNTIME('getBookmarks', null, self.onResponse);
-            if (omnibar.input.value !== "") {
-                self.onInput();
-            }
-        });
-    };
-
-    self.onClose = function() {
-        inFolder.length = 0;
-        self.prompt = `bookmark${separatorHtml}`;
-        currentFolderId = undefined;
-    };
-
-    self.onKeydown = function(event) {
-        if (event.keyCode === KeyboardUtils.keyCodes.backspace && inFolder.length && !omnibar.input.value.length) {
-            onFolderUp();
-            return true;
-        }
-        return false;
+        queryAndList();
     };
 
     self.onInput = function() {
-        const query = omnibar.input.value;
-        RUNTIME('getBookmarks', {
-            parentId: currentFolderId,
-            caseSensitive: runtime.getCaseSensitive(query),
-            query
-        }, self.onResponse);
-    };
-
-    self.onResponse = function(response) {
-        let items = response.bookmarks || [];
-        omnibar.listURLs(items, true);
+        queryAndList();
     };
 
     return self;

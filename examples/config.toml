@@ -45,6 +45,9 @@
 [translate]
 # target = "ko"
 
+[bookmarks]
+# save_folder = "Bookmarks bar"
+
 [aliases.google]
 # key = "g"
 # name = "google"
@@ -102,6 +105,7 @@
 # mark_jump = "'"
 # url_open_current = "o"
 # bookmarks_open = "b"
+# add_bookmark = "ab"
 # history_open = "H"
 # tab_previous = "<Alt-h>"
 # tab_next = "<Alt-l>"

@@ -297,17 +297,65 @@ function getLatestHistoryItem(text, maxResults, cb, sortByMostUsed) {
     impl(endTimeStart);
 }
 
-function getFolders(tree, root, folders) {
-    let cd = root;
-    if (tree.title !== "" && (!tree.hasOwnProperty("url") || tree.url === undefined)) {
-        cd += "/" + tree.title;
-        folders.push({id: tree.id, title: cd + "/"});
-    }
-    if (tree.hasOwnProperty("children")) {
-        for (let i = 0; i < tree.children.length; ++i) {
-            getFolders(tree.children[i], cd, folders);
+function flattenBookmarks(tree) {
+    const out = [];
+    function walk(node) {
+        if (!node) return;
+        if (node.url) {
+            out.push(node);
+        }
+        if (Array.isArray(node.children)) {
+            node.children.forEach(walk);
         }
     }
+    (tree || []).forEach(walk);
+    return out;
+}
+
+function findChildFolder(parent, name) {
+    if (!parent || !Array.isArray(parent.children)) return null;
+    const target = name.toLowerCase();
+    return parent.children.find((c) => !c.url && (c.title || "").toLowerCase() === target) || null;
+}
+
+function resolveBookmarkFolder(path) {
+    return new Promise((resolve, reject) => {
+        chrome.bookmarks.getTree((tree) => {
+            const roots = (tree && tree[0] && tree[0].children) || [];
+            const parts = String(path || "").split("/").map((s) => s.trim()).filter(Boolean);
+            if (parts.length === 0) {
+                const def = roots.find((r) => r.id === "1") || roots[0];
+                if (def) resolve(def); else reject(new Error("no bookmark folders"));
+                return;
+            }
+            const first = parts[0].toLowerCase();
+            let current = roots.find((r) => (r.title || "").toLowerCase() === first);
+            if (!current) {
+                const aliases = {
+                    "bookmarks bar": "1",
+                    "bookmark bar": "1",
+                    "other bookmarks": "2",
+                    "other": "2",
+                    "mobile bookmarks": "3",
+                    "mobile": "3",
+                };
+                const id = aliases[first];
+                if (id) current = roots.find((r) => r.id === id);
+            }
+            if (!current) {
+                reject(new Error("bookmark folder not found: " + parts[0]));
+                return;
+            }
+            for (let i = 1; i < parts.length; i++) {
+                current = findChildFolder(current, parts[i]);
+                if (!current) {
+                    reject(new Error("bookmark folder not found: " + parts.slice(0, i + 1).join("/")));
+                    return;
+                }
+            }
+            resolve(current);
+        });
+    });
 }
 
 function filterBookmarksByQuery(bookmarks, query, caseSensitive) {
@@ -482,38 +530,48 @@ self.getHistory = function(message, sender, sendResponse) {
     }, message.sortByMostUsed);
 };
 
-self.getBookmarkFolders = function(message, sender, sendResponse) {
+self.getBookmarks = function(message, sender, sendResponse) {
     chrome.bookmarks.getTree((tree) => {
-        const folders = [];
-        if (tree && tree[0]) {
-            getFolders(tree[0], "", folders);
+        let bookmarks = flattenBookmarks(tree);
+        if (message.query && message.query.length) {
+            bookmarks = filterBookmarksByQuery(bookmarks, message.query, message.caseSensitive);
         }
-        _response(message, sendResponse, {folders});
+        _response(message, sendResponse, {bookmarks});
     });
 };
 
-self.getBookmarks = function(message, sender, sendResponse) {
-    if (message.parentId) {
-        chrome.bookmarks.getSubTree(message.parentId, (tree) => {
-            let bookmarks = (tree && tree[0]) ? tree[0].children : [];
-            if (message.query && message.query.length) {
-                bookmarks = filterBookmarksByQuery(bookmarks, message.query, message.caseSensitive);
-            }
-            _response(message, sendResponse, {bookmarks});
-        });
-    } else if (message.query && message.query.length) {
-        chrome.bookmarks.search(message.query, (tree) => {
-            _response(message, sendResponse, {
-                bookmarks: filterBookmarksByQuery(tree || [], message.query, message.caseSensitive),
-            });
-        });
-    } else {
-        chrome.bookmarks.getTree((tree) => {
-            _response(message, sendResponse, {
-                bookmarks: (tree && tree[0]) ? tree[0].children : [],
-            });
-        });
+self.createBookmark = function(message, sender, sendResponse) {
+    const page = Object.assign({
+        url: sender.tab ? sender.tab.url : "",
+        title: sender.tab ? sender.tab.title : "",
+    }, message.page || {});
+    if (!page.url) {
+        _response(message, sendResponse, {error: "no page URL"});
+        return;
     }
+    const folderPath = (config.bookmarks && config.bookmarks.save_folder) || "Bookmarks bar";
+    resolveBookmarkFolder(folderPath).then((folder) => {
+        chrome.bookmarks.search({url: page.url}, (existing) => {
+            const found = (existing || []).find((b) => b.url === page.url);
+            if (found) {
+                _response(message, sendResponse, {existed: true, bookmark: found, folder: folder.title});
+                return;
+            }
+            chrome.bookmarks.create({
+                parentId: folder.id,
+                title: page.title || page.url,
+                url: page.url,
+            }, (bookmark) => {
+                if (chrome.runtime.lastError) {
+                    _response(message, sendResponse, {error: chrome.runtime.lastError.message});
+                } else {
+                    _response(message, sendResponse, {bookmark, folder: folder.title});
+                }
+            });
+        });
+    }, (err) => {
+        _response(message, sendResponse, {error: err.message});
+    });
 };
 
 self.openLink = function(message, sender, sendResponse) {

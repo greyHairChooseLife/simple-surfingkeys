@@ -77,6 +77,13 @@ url = "https://www.reddit.com/search/?q="
 The config file and CSS files are served by the native host. On each page load the
 extension asks the host for a stamp and reloads the config only when a file changed.
 
+### Bookmarks
+
+- `b` shows all bookmarks from every folder in one flat list; no folder tree or grouping
+- `ab` saves the current page into the browser's native bookmarks at `[bookmarks] save_folder`
+  (default `"Bookmarks bar"`; nested names like `"Bookmarks bar/Dev"` are allowed)
+- bookmarks stay in the browser's native bookmark store, so browser sync covers mobile and other systems
+
 ### Search aliases
 
 - `sg`, `sd`, `sr`, `sy`, `sw`: search current selection/clipboard with google/duckduckgo/reddit/youtube/wikipedia
@@ -106,7 +113,8 @@ Normal mode:
 | `/` `n` `N` `*` | find, next, previous, find selection |
 | `m` `'` | vim mark add/jump |
 | `o` | omnibar: open tabs, or typed URL/query |
-| `b` `H` | bookmarks/history omnibar (Enter current tab, Shift+Enter new tab) |
+| `b` `H` | flat bookmarks / history omnibar (Enter current tab, Shift+Enter new tab) |
+| `ab` | bookmark current page into the configured folder |
 | `Alt-h` `Alt-l` | previous/next tab |
 | `J` `K` | history back/forward |
 | `r` | reload |
