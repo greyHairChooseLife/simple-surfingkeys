@@ -303,9 +303,13 @@ function createVisual(clipboard, hints) {
             self.star();
         }
     });
-    function clickLink(element, shiftKey) {
+    function clickLink(element, tabbed) {
         flashPressedLink(element, () => {
-            dispatchMouseEvent(element, ['click'], {shiftKey});
+            const modifiers = {};
+            if (tabbed) {
+                modifiers[(navigator.platform.indexOf("Mac") !== -1) ? "metaKey" : "ctrlKey"] = true;
+            }
+            dispatchMouseEvent(element, ['click'], modifiers);
         });
     }
     self.mappings.add(KeyboardUtils.encodeKeystroke("<Enter>"), {
@@ -316,7 +320,7 @@ function createVisual(clipboard, hints) {
         }
     });
     self.mappings.add(KeyboardUtils.encodeKeystroke("<Shift-Enter>"), {
-        annotation: "Click on node under cursor.",
+        annotation: "Click on node under cursor in new tab.",
         feature_group: 9,
         code: function() {
             clickLink(selection.focusNode.parentNode, true);
