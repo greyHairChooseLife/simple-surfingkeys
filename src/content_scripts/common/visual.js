@@ -46,6 +46,11 @@ function createVisual(clipboard, hints) {
                 visualf = 0;
             }
         } else if (event.sk_keyName.length) {
+            if (isTranslationActive() && event.key === "y" && !event.ctrlKey && !event.altKey && !event.metaKey && copyTranslated()) {
+                event.sk_stopPropagation = true;
+                event.sk_suppressed = true;
+                return;
+            }
             Mode.handleMapKey.call(self, event);
             if (event.sk_stopPropagation) {
                 event.sk_suppressed = true;
@@ -275,14 +280,11 @@ function createVisual(clipboard, hints) {
         annotation: "Copy selected text",
         feature_group: 9,
         code: function() {
-            var pos = [selection.focusNode, selection.focusOffset];
-            const translated = getTranslationText();
-            if (translated) {
-                clipboard.write(translated);
-                clearTranslationState();
-            } else {
-                clipboard.write(selection.toString());
+            if (copyTranslated()) {
+                return;
             }
+            var pos = [selection.focusNode, selection.focusOffset];
+            clipboard.write(selection.toString());
             if (runtime.conf.modeAfterYank === "Caret") {
                 selection.setPosition(pos[0], pos[1]);
                 self.showCursor();
@@ -619,6 +621,31 @@ function createVisual(clipboard, hints) {
             if (selection.empty) selection.empty();
         }
         lastSelectionText = "";
+    }
+
+    function copyTranslated() {
+        const translated = getTranslationText();
+        if (!translated) {
+            return false;
+        }
+        const pos = [selection.focusNode, selection.focusOffset];
+        clipboard.write(translated);
+        clearTranslationState();
+        if (runtime.conf.modeAfterYank === "Caret") {
+            selection.setPosition(pos[0], pos[1]);
+            self.showCursor();
+            state = 1;
+            _onStateChange();
+        } else if (runtime.conf.modeAfterYank === "Normal") {
+            if (state === 2) {
+                state = 2;
+                self.toggle();
+            } else {
+                self.hideCursor();
+                self.exit();
+            }
+        }
+        return true;
     }
 
     self.onEnter = function() {
