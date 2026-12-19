@@ -9,6 +9,12 @@ import {
 } from './common/utils.js';
 import { RUNTIME, dispatchSKEvent, runtime } from './common/runtime.js';
 import createUiHost from './uiframe.js';
+import {
+    startTranslation,
+    completeTranslation,
+    endTranslation,
+    isTranslationActive,
+} from './common/translation.js';
 
 function createFront(insert, normal, hints, visual) {
     var self = {};
@@ -133,17 +139,24 @@ function createFront(insert, normal, hints, visual) {
         }
     }
 
-    self.translateWord = function(word, pos) {
-        if (!word) {
+    self.toggleTranslate = function(word, pos) {
+        if (isTranslationActive()) {
+            endTranslation();
+            self.command({action: 'hideBubble'});
             return;
         }
+        const token = startTranslation();
+        showBubble(pos, htmlEncode("Translating..."), true);
         RUNTIME('translate', {query: word, target: runtime.conf.translateTarget}, function(resp) {
+            if (!completeTranslation(token, resp && resp.text, resp && resp.error)) {
+                return;
+            }
             if (resp && resp.error) {
-                self.command({action: 'showBanner', content: 'Translation failed: ' + resp.error, linger_time: 2000});
+                showBubble(pos, htmlEncode("Translation failed: " + resp.error), true);
             } else if (resp && resp.text) {
                 showBubble(pos, htmlEncode(resp.text), true);
             } else {
-                self.command({action: 'showBanner', content: 'Translation returned no result.', linger_time: 2000});
+                showBubble(pos, htmlEncode("No translation result."), true);
             }
         });
     };

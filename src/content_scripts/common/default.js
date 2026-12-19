@@ -131,7 +131,7 @@ export default function(api, clipboard, insert, normal, hints, visual, front, ex
             return;
         }
         const b = visual.getCursorPixelPos();
-        front.translateWord(text, {
+        front.toggleTranslate(text, {
             top: b.top,
             left: b.left,
             height: b.height,

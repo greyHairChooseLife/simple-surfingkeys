@@ -139,9 +139,12 @@ Normal mode:
 Visual mode: `gl` line end, `gh` line start, `q` translate.
 
 Translation (`q` in visual mode):
-- If text is selected, the whole selection is translated; otherwise the word under cursor.
+- If text is selected, the whole selection is translated; otherwise the word under cursor (including Korean/Unicode words).
 - Source is auto-detected. If it matches `[translate] target` (default `ko`), it is translated into the opposite language (`en`, or `ko` when target is `en`).
 - Select text with the mouse and press `v` then `q`; or press `v`, pick the text hint, and press `q`.
+- `q` toggles the translation bubble: press `q` again to hide it and keep moving the selection.
+- While the translated bubble is shown, `y` copies the translated text instead of the original selection.
+- `Esc` exits visual mode, clears the selection, and closes the translation bubble so a fresh `v` selection can be started.
 
 Insert mode: `;j` Escape, plus `Ctrl-e`, `Ctrl-a`/`Home`, `Ctrl-u`, `Alt-b/f/w/d`, `Esc`.
 

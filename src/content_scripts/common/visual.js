@@ -1,4 +1,9 @@
 import Trie from './trie';
+import {
+    isTranslationActive,
+    getTranslationText,
+    endTranslation,
+} from './translation.js';
 import { RUNTIME, dispatchSKEvent, runtime } from './runtime.js';
 import Mode from './mode';
 import KeyboardUtils from './keyboardUtils';
@@ -45,18 +50,8 @@ function createVisual(clipboard, hints) {
             if (event.sk_stopPropagation) {
                 event.sk_suppressed = true;
             } else if (Mode.isSpecialKeyOf("<Esc>", event.sk_keyName)) {
-                if (state > 1) {
-                    self.hideCursor();
-                    selection.collapse(selection.anchorNode, selection.anchorOffset);
-                    self.showCursor();
-                } else {
-                    self.visualClear();
-                    self.exit();
-                }
-                if (state > 0) {
-                    state--;
-                }
-                _onStateChange();
+                self.hideCursor();
+                self.exit();
                 event.sk_stopPropagation = true;
                 event.sk_suppressed = true;
             }
@@ -112,9 +107,19 @@ function createVisual(clipboard, hints) {
             });
         }
     };
+    function selectionKey() {
+        const s = document.getSelection();
+        if (!s) return "";
+        return [s.anchorNode, s.anchorOffset, s.focusNode, s.focusOffset, s.toString()].join("|");
+    }
+
     self.addEventListener('selectionchange', function(event) {
         clearSelectionMark();
         selectionMark_ = createSelectionMark(selection.anchorNode, selection.anchorOffset, selection.focusNode, selection.focusOffset);
+        const key = selectionKey();
+        if (isTranslationActive() && key !== lastSelectionText) {
+            clearTranslationState();
+        }
     });
 
     self.mappings = new Trie();
@@ -271,7 +276,13 @@ function createVisual(clipboard, hints) {
         feature_group: 9,
         code: function() {
             var pos = [selection.focusNode, selection.focusOffset];
-            clipboard.write(selection.toString());
+            const translated = getTranslationText();
+            if (translated) {
+                clipboard.write(translated);
+                clearTranslationState();
+            } else {
+                clipboard.write(selection.toString());
+            }
             if (runtime.conf.modeAfterYank === "Caret") {
                 selection.setPosition(pos[0], pos[1]);
                 self.showCursor();
@@ -414,6 +425,7 @@ function createVisual(clipboard, hints) {
     var selection = document.getSelection(),
         matches = [],
         currentOccurrence = 0,
+        lastSelectionText = "",
         state = 0,
         status = ['', 'Caret', 'Range'],
         mark_template = document.createElement("div"),
@@ -592,12 +604,34 @@ function createVisual(clipboard, hints) {
         document.getSelection().empty();
     };
 
+    function clearTranslationState() {
+        if (isTranslationActive()) {
+            endTranslation();
+            dispatchSKEvent("front", ['hideBubble']);
+        }
+        lastSelectionText = "";
+    }
+
+    function clearSelection() {
+        try {
+            selection.removeAllRanges();
+        } catch (e) {
+            if (selection.empty) selection.empty();
+        }
+        lastSelectionText = "";
+    }
+
     self.onEnter = function() {
+        lastSelectionText = selectionKey();
         _incState();
     };
 
     self.onExit = function() {
+        clearTranslationState();
+        clearSelection();
+        state = 0;
         self.visualClear();
+        _onStateChange();
     };
 
     function _onStateChange() {
@@ -622,27 +656,29 @@ function createVisual(clipboard, hints) {
             case 1:
                 selection.extend(selection.anchorNode, selection.anchorOffset);
                 _incState();
+                lastSelectionText = selectionKey();
                 break;
             case 2:
                 self.hideCursor();
-                selection.collapse(selection.focusNode, selection.focusOffset);
                 self.exit();
-                _incState();
                 break;
             default:
+                clearTranslationState();
                 if (selection.type === "Range" && selection.toString().trim().length > 0) {
-                    state = 2;
                     self.enter();
-                    self.showCursor();
+                    state = 2;
                     _onStateChange();
+                    self.showCursor();
+                    lastSelectionText = selectionKey();
                     break;
                 }
                 if (selection.type === "Caret" && selection.anchorNode
                     && selection.anchorNode.nodeType === Node.TEXT_NODE) {
-                    state = 1;
                     self.enter();
-                    self.showCursor();
+                    state = 1;
                     _onStateChange();
+                    self.showCursor();
+                    lastSelectionText = selectionKey();
                     break;
                 }
                 hints.create(runtime.conf.textAnchorPat, function (element) {
@@ -658,6 +694,7 @@ function createVisual(clipboard, hints) {
                             _incState();
                         }
                         self.showCursor();
+                        lastSelectionText = selectionKey();
                     }, 0);
                 });
                 break;

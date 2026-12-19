@@ -707,31 +707,42 @@ function locateFocusNode(selection) {
     return null;
 }
 
+function isWordCharAt(text, index) {
+    if (index < 0 || index >= text.length) {
+        return false;
+    }
+    return /[\p{L}\p{N}_]/u.test(text[index]);
+}
+
 function getNearestWord(text, offset) {
     var ret = [0, text.length];
-    var nonWord = /\W/;
+    if (!text) {
+        return [0, 0];
+    }
     if (offset < 0) {
         offset = 0;
     } else if (offset >= text.length) {
         offset = text.length - 1;
     }
     var found = true;
-    if (nonWord.test(text[offset])) {
+    if (!isWordCharAt(text, offset)) {
         var delta = 0;
         found = false;
-        while (!found && (offset > delta || (offset + delta) < text.length)) {
+        while (!found && delta < text.length) {
             delta++;
-            found = ((offset - delta) >= 0 && !nonWord.test(text[offset - delta])) || ((offset + delta) < text.length && !nonWord.test(text[offset + delta]));
+            found = isWordCharAt(text, offset - delta) || isWordCharAt(text, offset + delta);
         }
-        offset = ((offset - delta) >= 0 && !nonWord.test(text[offset - delta])) ? (offset - delta) : (offset + delta);
+        if (found) {
+            offset = isWordCharAt(text, offset - delta) ? (offset - delta) : (offset + delta);
+        }
     }
     if (found) {
         var start = offset,
             end = offset;
-        while (start >= 0 && !nonWord.test(text[start])) {
+        while (start >= 0 && isWordCharAt(text, start)) {
             start--;
         }
-        while (end < text.length && !nonWord.test(text[end])) {
+        while (end < text.length && isWordCharAt(text, end)) {
             end++;
         }
         ret = [start + 1, end - start - 1];
