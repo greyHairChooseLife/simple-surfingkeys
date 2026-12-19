@@ -160,6 +160,7 @@ export default function(api, clipboard, insert, normal, hints, visual, front, ex
                 showBanner("Bookmarked: " + (resp.folder || ""));
             }
         });
+    });
 
     bindNormal('delete_bookmark', ';db', '#8Delete bookmark for current page', function() {
         RUNTIME('deleteBookmark', {}, function(resp) {
@@ -171,7 +172,6 @@ export default function(api, clipboard, insert, normal, hints, visual, front, ex
                 showBanner("No bookmark for this page");
             }
         });
-    });
     });
 
     // --- Tabs and navigation -----------------------------------------------
