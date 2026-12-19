@@ -853,24 +853,57 @@ self.getTopURL = function(message, sender, sendResponse) {
     return {url: sender.tab ? sender.tab.url : ""};
 };
 
+function parseTranslation(data) {
+    if (!Array.isArray(data) || !Array.isArray(data[0])) {
+        return "";
+    }
+    return data[0].map((seg) => (seg && seg[0]) ? seg[0] : "").join("").trim();
+}
+
+function fetchTranslation(query, target) {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(target)}&dt=t&q=${encodeURIComponent(query)}`;
+    return fetch(url).then((res) => {
+        if (!res.ok) {
+            throw new Error("translate HTTP " + res.status);
+        }
+        return res.json();
+    });
+}
+
 self.translate = function(message, sender, sendResponse) {
-    const query = message.query || "";
-    const target = message.target || "ko";
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(target)}&dt=t&dt=bd&q=${encodeURIComponent(query)}`;
-    fetch(url)
-        .then((res) => res.json())
-        .then((data) => {
-            let text = "";
-            try {
-                text = data[0].map((item) => item[0]).join(" ");
-            } catch (e) {
-                text = "";
-            }
-            _response(message, sendResponse, {text});
-        })
-        .catch((e) => {
-            _response(message, sendResponse, {error: e && e.message ? e.message : String(e)});
-        });
+    const query = (message.query || "").trim();
+    const target = (message.target || (config.translate && config.translate.target) || "ko").toLowerCase();
+    if (!query) {
+        _response(message, sendResponse, {error: "empty text"});
+        return;
+    }
+    fetchTranslation(query, target).then((data) => {
+        let text = parseTranslation(data);
+        let detected = (Array.isArray(data) && data[2]) ? String(data[2]) : "";
+        let usedTarget = target;
+        const sameLanguage = detected && detected.toLowerCase().split("-")[0] === target.split("-")[0];
+        if (sameLanguage) {
+            const alt = target.startsWith("en") ? "ko" : "en";
+            return fetchTranslation(query, alt).then((altData) => {
+                const altText = parseTranslation(altData);
+                if (altText) {
+                    text = altText;
+                    usedTarget = alt;
+                    detected = (altData[2]) ? String(altData[2]) : detected;
+                }
+                return {text, target: usedTarget, detected};
+            });
+        }
+        return {text, target: usedTarget, detected};
+    }).then((result) => {
+        if (!result.text) {
+            _response(message, sendResponse, {error: "empty translation"});
+        } else {
+            _response(message, sendResponse, result);
+        }
+    }).catch((e) => {
+        _response(message, sendResponse, {error: e && e.message ? e.message : String(e)});
+    });
 };
 
 self.updateInputHistory = function(message, sender, sendResponse) {

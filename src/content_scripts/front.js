@@ -142,6 +142,8 @@ function createFront(insert, normal, hints, visual) {
                 self.command({action: 'showBanner', content: 'Translation failed: ' + resp.error, linger_time: 2000});
             } else if (resp && resp.text) {
                 showBubble(pos, htmlEncode(resp.text), true);
+            } else {
+                self.command({action: 'showBanner', content: 'Translation returned no result.', linger_time: 2000});
             }
         });
     };

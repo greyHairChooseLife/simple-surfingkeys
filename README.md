@@ -136,7 +136,12 @@ Normal mode:
 | `Alt-s` | enable/disable Surfingkeys on current site |
 | `?` | show usage |
 
-Visual mode: `gl` line end, `gh` line start, `q` translate word under cursor.
+Visual mode: `gl` line end, `gh` line start, `q` translate.
+
+Translation (`q` in visual mode):
+- If text is selected, the whole selection is translated; otherwise the word under cursor.
+- Source is auto-detected. If it matches `[translate] target` (default `ko`), it is translated into the opposite language (`en`, or `ko` when target is `en`).
+- Select text with the mouse and press `v` then `q`; or press `v`, pick the text hint, and press `q`.
 
 Insert mode: `;j` Escape, plus `Ctrl-e`, `Ctrl-a`/`Home`, `Ctrl-u`, `Alt-b/f/w/d`, `Esc`.
 

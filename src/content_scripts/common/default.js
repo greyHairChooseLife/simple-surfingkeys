@@ -121,13 +121,17 @@ export default function(api, clipboard, insert, normal, hints, visual, front, ex
     bindVisual('goto_line_start', 'gh', '#9Go to line start', function() {
         visual.feedkeys('0');
     });
-    bindVisual('translate_word', 'q', '#9Translate word under cursor', function() {
-        const w = getWordUnderCursor();
-        if (!w) {
+    bindVisual('translate_word', 'q', '#9Translate selection or word under cursor', function() {
+        const sel = window.getSelection();
+        let text = sel ? sel.toString().trim() : "";
+        if (!text) {
+            text = getWordUnderCursor() || "";
+        }
+        if (!text) {
             return;
         }
         const b = visual.getCursorPixelPos();
-        front.translateWord(w, {
+        front.translateWord(text, {
             top: b.top,
             left: b.left,
             height: b.height,

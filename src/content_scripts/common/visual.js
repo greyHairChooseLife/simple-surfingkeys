@@ -630,6 +630,21 @@ function createVisual(clipboard, hints) {
                 _incState();
                 break;
             default:
+                if (selection.type === "Range" && selection.toString().trim().length > 0) {
+                    state = 2;
+                    self.enter();
+                    self.showCursor();
+                    _onStateChange();
+                    break;
+                }
+                if (selection.type === "Caret" && selection.anchorNode
+                    && selection.anchorNode.nodeType === Node.TEXT_NODE) {
+                    state = 1;
+                    self.enter();
+                    self.showCursor();
+                    _onStateChange();
+                    break;
+                }
                 hints.create(runtime.conf.textAnchorPat, function (element) {
                     setTimeout(function () {
                         selection.setPosition(element[0], element[1]);
