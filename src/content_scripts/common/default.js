@@ -35,6 +35,42 @@ function getTableColumnHeads() {
     return tds;
 }
 
+function markdownTitle(title, fallback) {
+    return String(title || fallback || "").replace(/\s+/g, " ").trim().replace(/([\[\]])/g, "\\$1");
+}
+
+function markdownLink(title, url) {
+    return `[${markdownTitle(title, url)}](${url})`;
+}
+
+function collectPageLinks() {
+    const links = [];
+    const seen = new Set();
+    document.querySelectorAll('a[href]').forEach((a) => {
+        const raw = (a.getAttribute('href') || "").trim();
+        if (!raw || raw.startsWith("#")) {
+            return;
+        }
+        let url;
+        try {
+            url = new URL(a.href, location.href).href;
+        } catch (e) {
+            return;
+        }
+        if (/^(javascript|data|blob):/i.test(url)) {
+            return;
+        }
+        if (seen.has(url)) {
+            return;
+        }
+        seen.add(url);
+        const img = a.querySelector('img[alt]');
+        const title = (a.innerText || a.textContent || a.title || (img && img.getAttribute('alt')) || "").replace(/\s+/g, " ").trim();
+        links.push({title: title || url, url});
+    });
+    return links;
+}
+
 export default function(api, clipboard, insert, normal, hints, visual, front, extra) {
     const {
         mapkey,
@@ -212,6 +248,29 @@ export default function(api, clipboard, insert, normal, hints, visual, front, ex
     bindNormal('tab_move_to_window', 'W', '#3Move current tab to another window', function() {
         front.openOmnibar({type: "Windows"});
     });
+    bindNormal('tab_mute', ';m', '#3Mute/unmute current tab', function() {
+        RUNTIME('muteTab', {}, function(resp) {
+            if (resp && resp.error) {
+                showBanner("Mute toggle failed: " + resp.error);
+            } else if (resp) {
+                showBanner(resp.muted ? "Tab muted" : "Tab unmuted");
+            }
+        });
+    });
+
+    bindNormal('suspend_inactive_tabs', ';sm', '#3Suspend inactive tabs in current window', function() {
+        RUNTIME('suspendTabs', {}, function(resp) {
+            if (resp && resp.error && !resp.count) {
+                showBanner("Suspend failed: " + resp.error);
+            } else if (resp && resp.count > 0) {
+                showBanner("Suspended " + resp.count + " tabs");
+            } else if (resp && resp.error) {
+                showBanner("Suspend failed: " + resp.error);
+            } else {
+                showBanner("No inactive tabs to suspend");
+            }
+        });
+    });
 
     // --- Clipboard ----------------------------------------------------------
     function openClipboardURL(tabbed) {
@@ -288,6 +347,27 @@ export default function(api, clipboard, insert, normal, hints, visual, front, ex
         RUNTIME('getTabs', {queryInfo: {currentWindow: true}, byIndex: true}, function(response) {
             clipboard.write(response.tabs.map((tab) => tab.url).join('\n'));
         });
+    });
+    bindNormal('copy_page_markdown', 'yl', '#7Copy current page as Markdown link', function() {
+        clipboard.write(markdownLink(document.title, window.location.href), "Copied Markdown link");
+    });
+
+    bindNormal('copy_links_markdown', 'yL', '#7Copy all links on page as Markdown links', function() {
+        const links = collectPageLinks();
+        if (links.length === 0) {
+            showBanner("No links found on this page.");
+            return;
+        }
+        clipboard.write(links.map((l) => markdownLink(l.title, l.url)).join("\n"), "Copied " + links.length + " links");
+    });
+
+    bindNormal('page_links_omnibar', 'O', '#8Open page links in omnibar', function() {
+        const links = collectPageLinks();
+        if (links.length === 0) {
+            showBanner("No links found on this page.");
+            return;
+        }
+        front.openOmnibar({type: "PageLinks", extra: links, tabbed: false});
     });
 
     // --- Zoom ---------------------------------------------------------------

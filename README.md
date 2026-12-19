@@ -114,6 +114,7 @@ Normal mode:
 | `/` `n` `N` `*` | find, next, previous, find selection |
 | `m` `'` | vim mark add/jump |
 | `o` | omnibar: open tabs, or typed URL/query |
+| `O` | omnibar: all links on current page |
 | `b` `H` | flat bookmarks / history omnibar (Enter current tab, Shift+Enter new tab) |
 | `ab` | bookmark current page into the configured folder |
 | `;db` | remove bookmark(s) for current page |
@@ -122,8 +123,11 @@ Normal mode:
 | `r` | reload |
 | `x` `X` `yt` | close tab, restore closed tab, duplicate tab |
 | `>` `<` `W` | move tab order, move tab to window |
+| `;m` | mute/unmute current tab |
+| `;sm` | suspend inactive tabs in current window |
 | `P` `p` | open clipboard URL in new tab/current tab |
 | `yy` `ya` `yv` | copy URL, link URL, element text |
+| `yl` `yL` | copy page link or all page links as Markdown |
 | `yc` `ymc` | copy table column / columns |
 | `yY` | copy URLs of all tabs in current window |
 | `;di` | download image (hint select) |
@@ -144,6 +148,7 @@ Translation (`q` in visual mode):
 - Select text with the mouse and press `v` then `q`; or press `v`, pick the text hint, and press `q`.
 - `q` toggles the translation bubble: press `q` again to hide it and keep moving the selection.
 - While the translated bubble is shown, `y` copies the translated text instead of the original selection.
+- The translation bubble has a cream background and no visible scrollbar.
 - `Esc` exits visual mode, clears the selection, and closes the translation bubble so a fresh `v` selection can be started.
 
 Insert mode: `;j` Escape, plus `Ctrl-e`, `Ctrl-a`/`Home`, `Ctrl-u`, `Alt-b/f/w/d`, `Esc`.

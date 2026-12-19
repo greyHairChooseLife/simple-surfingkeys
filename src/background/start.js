@@ -809,6 +809,64 @@ self.setZoom = function(message, sender, sendResponse) {
     }
 };
 
+self.muteTab = function(message, sender, sendResponse) {
+    if (!sender.tab) {
+        _response(message, sendResponse, {error: "no tab"});
+        return;
+    }
+    chrome.tabs.get(sender.tab.id, (tab) => {
+        if (chrome.runtime.lastError || !tab) {
+            _response(message, sendResponse, {error: chrome.runtime.lastError ? chrome.runtime.lastError.message : "tab not found"});
+            return;
+        }
+        const muted = !(tab.mutedInfo && tab.mutedInfo.muted);
+        chrome.tabs.update(tab.id, {muted}, (updated) => {
+            if (chrome.runtime.lastError) {
+                _response(message, sendResponse, {error: chrome.runtime.lastError.message});
+            } else {
+                _response(message, sendResponse, {muted});
+            }
+        });
+    });
+};
+
+self.suspendTabs = function(message, sender, sendResponse) {
+    if (!sender.tab) {
+        _response(message, sendResponse, {error: "no tab"});
+        return;
+    }
+    if (typeof chrome.tabs.discard !== "function") {
+        _response(message, sendResponse, {error: "tab discard API unavailable"});
+        return;
+    }
+    chrome.tabs.query({windowId: sender.tab.windowId}, (tabs) => {
+        const targets = (tabs || []).filter((t) => !t.active && !t.discarded);
+        if (targets.length === 0) {
+            _response(message, sendResponse, {count: 0});
+            return;
+        }
+        let pending = targets.length;
+        let count = 0;
+        const errors = [];
+        targets.forEach((tab) => {
+            chrome.tabs.discard(tab.id, () => {
+                if (chrome.runtime.lastError) {
+                    errors.push(chrome.runtime.lastError.message);
+                } else {
+                    count++;
+                }
+                pending--;
+                if (pending === 0) {
+                    _response(message, sendResponse, {
+                        count,
+                        error: errors.length ? errors.join("; ") : undefined,
+                    });
+                }
+            });
+        });
+    });
+};
+
 self.setSurfingkeysIcon = function(message, sender, sendResponse) {
     if (!sender.tab) {
         return;

@@ -471,6 +471,7 @@ function createOmnibar(front, clipboard) {
     }));
     self.addHandler('SearchEngine', searchEngine);
     self.addHandler('Windows', OpenWindows(self, front));
+    self.addHandler('PageLinks', OpenPageLinks(self));
 
     self.getHistoryCacheSize = () => runtime.conf.omnibarHistoryCacheSize;
 
@@ -601,6 +602,32 @@ function OpenWindows(omnibar, front) {
                 return li;
             });
         });
+    };
+    return self;
+}
+
+function OpenPageLinks(omnibar) {
+    const self = {
+        prompt: `links${separatorHtml}`
+    };
+    let allLinks = [];
+
+    function listFiltered() {
+        let items = allLinks;
+        const query = omnibar.input.value;
+        if (query && query.length) {
+            items = filterByTitleOrUrl(items, query, runtime.getCaseSensitive(query));
+        }
+        omnibar.listURLs(items, false);
+    }
+
+    self.onOpen = function(extra) {
+        allLinks = Array.isArray(extra) ? extra : [];
+        omnibar.input.placeholder = "";
+        listFiltered();
+    };
+    self.onInput = function() {
+        listFiltered();
     };
     return self;
 }
