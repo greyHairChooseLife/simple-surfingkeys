@@ -574,6 +574,43 @@ self.createBookmark = function(message, sender, sendResponse) {
     });
 };
 
+self.deleteBookmark = function(message, sender, sendResponse) {
+    const url = sender.tab ? sender.tab.url : message.url;
+    if (!url) {
+        _response(message, sendResponse, {error: "no page URL"});
+        return;
+    }
+    chrome.bookmarks.search({url}, (matches) => {
+        const found = (matches || []).filter((b) => b.url === url);
+        if (found.length === 0) {
+            _response(message, sendResponse, {removed: 0, folders: []});
+            return;
+        }
+        let remaining = found.length;
+        let removed = 0;
+        const errors = [];
+        const folders = [];
+        found.forEach((b) => {
+            folders.push(b.title || "");
+            chrome.bookmarks.remove(b.id, () => {
+                if (chrome.runtime.lastError) {
+                    errors.push(chrome.runtime.lastError.message);
+                } else {
+                    removed++;
+                }
+                remaining--;
+                if (remaining === 0) {
+                    _response(message, sendResponse, {
+                        removed,
+                        folders,
+                        error: errors.length ? errors.join("; ") : undefined,
+                    });
+                }
+            });
+        });
+    });
+};
+
 self.openLink = function(message, sender, sendResponse) {
     const url = normalizeURL(message.url);
     if (url.startsWith("javascript:")) {

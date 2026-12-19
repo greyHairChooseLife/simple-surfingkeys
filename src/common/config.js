@@ -104,6 +104,7 @@ export const DEFAULT_CONFIG = {
             url_open_current: "o",
             bookmarks_open: "b",
             add_bookmark: "ab",
+            delete_bookmark: ";db",
             history_open: "H",
             tab_previous: "<Alt-h>",
             tab_next: "<Alt-l>",

@@ -82,6 +82,7 @@ extension asks the host for a stamp and reloads the config only when a file chan
 - `b` shows all bookmarks from every folder in one flat list; no folder tree or grouping
 - `ab` saves the current page into the browser's native bookmarks at `[bookmarks] save_folder`
   (default `"Bookmarks bar"`; nested names like `"Bookmarks bar/Dev"` are allowed)
+- `;db` removes all bookmarks for the current URL
 - bookmarks stay in the browser's native bookmark store, so browser sync covers mobile and other systems
 
 ### Search aliases
@@ -115,6 +116,7 @@ Normal mode:
 | `o` | omnibar: open tabs, or typed URL/query |
 | `b` `H` | flat bookmarks / history omnibar (Enter current tab, Shift+Enter new tab) |
 | `ab` | bookmark current page into the configured folder |
+| `;db` | remove bookmark(s) for current page |
 | `Alt-h` `Alt-l` | previous/next tab |
 | `J` `K` | history back/forward |
 | `r` | reload |
