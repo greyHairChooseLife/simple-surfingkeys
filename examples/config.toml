@@ -1,0 +1,181 @@
+# Surfingkeys Personal configuration
+#
+# Everything below is a default value from the extension, shown commented out.
+# Uncomment a line and change its value to override the default.
+#
+# Key mapping format:  feature = "key"
+# Feature toggle format: feature = true / false
+# Set a key mapping to false to unbind it.
+
+[settings]
+# rich_hints_for_keystroke = 500
+# omnibar_suggestion = false
+# mode_after_yank = "Normal"
+# hint_align = "center"
+# smooth_scroll = true
+# scroll_step_size = 70
+# smart_case = true
+# case_sensitive = false
+# omnibar_max_results = 10
+# omnibar_history_cache_size = 100
+# omnibar_position = "middle"
+# focus_first_candidate = false
+# enable_auto_focus = true
+# steal_focus_on_load = true
+
+[features]
+# dark_mode = true
+# block_elements = true
+# inline_translate = true
+# reddit_escape_block = true
+
+[dark_mode]
+# default_domains = [
+#   "tasks.google.com",
+#   "mail.google.com",
+#   "stackoverflow.com",
+#   "medium.com",
+#   "superuser.com",
+#   "stackexchange.com",
+#   "archlinux.org",
+#   "papago.naver.com",
+#   "acmicpc.net",
+# ]
+
+[translate]
+# target = "ko"
+
+[bookmarks]
+# save_folder = "Bookmarks bar"
+
+[aliases.google]
+# key = "g"
+# name = "google"
+# url = "https://www.google.com/search?q="
+
+[aliases.duckduckgo]
+# key = "d"
+# name = "duckduckgo"
+# url = "https://duckduckgo.com/?q="
+
+[aliases.reddit]
+# key = "r"
+# name = "reddit"
+# url = "https://www.reddit.com/search/?q="
+
+[aliases.youtube]
+# key = "y"
+# name = "youtube"
+# url = "https://www.youtube.com/results?search_query="
+
+[aliases.wikipedia]
+# key = "w"
+# name = "wikipedia"
+# url = "https://en.wikipedia.org/wiki/"
+
+[styles]
+# theme_file = "theme.css"
+# hints_file = "hints.css"
+# visual_file = "visual.css"
+
+[keys.normal]
+# scroll_down = "j"
+# scroll_up = "k"
+# scroll_left = "h"
+# scroll_right = "l"
+# scroll_half_page_down = "d"
+# scroll_half_page_up = "u"
+# scroll_top = "gg"
+# scroll_bottom = "G"
+# scroll_target_cycle = "cs"
+# hint_current_tab = "f"
+# hint_new_tab = "F"
+# hint_multiple_links_new_tab = "gf"
+# hint_regional = "L"
+# frame_switch = "w"
+# page_previous = "[["
+# page_next = "]]"
+# edit_box_hint = "i"
+# visual_toggle = "v"
+# find_open = "/"
+# find_next = "n"
+# find_previous = "N"
+# find_selection = "*"
+# mark_add = "m"
+# mark_jump = "'"
+# url_open_current = "o"
+# bookmarks_open = "b"
+# add_bookmark = "ab"
+# delete_bookmark = ";db"
+# history_open = "H"
+# tab_previous = "<Alt-h>"
+# tab_next = "<Alt-l>"
+# history_back = "J"
+# history_forward = "K"
+# reload = "r"
+# tab_close = "x"
+# tab_restore = "X"
+# tab_duplicate = "yt"
+# tab_move_right = ">"
+# tab_move_left = "<"
+# tab_move_to_window = "W"
+# tab_mute = ";m"
+# suspend_inactive_tabs = ";sm"
+# clipboard_url_open_new = "P"
+# clipboard_url_open_current = "p"
+# copy_url = "yy"
+# copy_link_url = "ya"
+# copy_element_text = "yv"
+# copy_table_column = "yc"
+# copy_table_columns = "ymc"
+# copy_window_tab_urls = "yY"
+# download_image = ";di"
+# copy_page_markdown = "yl"
+# copy_links_markdown = "yL"
+# page_links_omnibar = "O"
+# zoom_enter_in = "zi"
+# zoom_enter_out = "zo"
+# zoom_reset = "zr"
+# fullscreen_toggle = "<Alt-Enter>"
+# dark_mode_toggle = ";dm"
+# usage_help = "?"
+# pass_through = "<Alt-i>"
+# site_toggle = "<Alt-s>"
+# blocked_elements_unblock = ";bl"
+
+[keys.visual]
+# goto_line_end = "gl"
+# goto_line_start = "gh"
+# translate_word = "q"
+
+[keys.insert]
+# escape = ";j"
+# line_end = "<Ctrl-e>"
+# line_start = "<Ctrl-a>"
+# line_start_alt = "<Home>"
+# delete_to_line_start = "<Ctrl-u>"
+# word_backward = "<Alt-b>"
+# word_forward = "<Alt-f>"
+# delete_word_backward = "<Alt-w>"
+# delete_word_forward = "<Alt-d>"
+# esc = "<Esc>"
+
+[keys.omnibar]
+# next = "<Ctrl-n>"
+# next_alt = "<Ctrl-j>"
+# previous = "<Ctrl-p>"
+# previous_alt = "<Ctrl-k>"
+
+[keys.zoom_mode]
+# zoom_in = "i"
+# zoom_out = "o"
+# zoom_reset = "r"
+# exit = "<Esc>"
+
+[keys.regional]
+# exit = "<Esc>"
+# copy_text = "ct"
+# copy_html = "ch"
+# delete = "d"
+# select_parent = "p"
+# block_element = "b"

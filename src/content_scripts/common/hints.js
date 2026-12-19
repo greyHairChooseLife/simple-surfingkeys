@@ -2,7 +2,6 @@ import { RUNTIME, dispatchSKEvent, runtime } from './runtime.js';
 import Mode from './mode';
 import KeyboardUtils from './keyboardUtils';
 import Trie from './trie';
-import toMarkdown from './pageMarkdown.js';
 import {
     createElementWithContent,
     dispatchMouseEvent,
@@ -22,7 +21,6 @@ import {
     isEditable,
     isElementClickable,
     isElementDrawn,
-    openOmnibar,
     refreshHints,
     setSanitizedContent,
 } from './utils.js';
@@ -35,7 +33,7 @@ function placeHintsHost(host) {
     topLayerElement.appendChild(host);
 }
 
-function createRegionalHints(clipboard, createOverlay) {
+function createRegionalHints(clipboard, createOverlay, blocks) {
     const self = new Mode("RegionalHints");
 
     self.mappings = new Trie();
@@ -77,6 +75,7 @@ kbd {
     self.mappings.add(KeyboardUtils.encodeKeystroke("<Esc>"), {
         annotation: "Exit regional hints mode",
         feature_group: 17,
+        feature: "exit",
         code: function() {
             self.exit();
         }
@@ -85,6 +84,7 @@ kbd {
     self.mappings.add("ct", {
         annotation: "copy text from target element",
         feature_group: 17,
+        feature: "copy_text",
         code: function() {
             clipboard.write(overlay.link.innerText);
         }
@@ -93,6 +93,7 @@ kbd {
     self.mappings.add("ch", {
         annotation: "copy html from target element",
         feature_group: 17,
+        feature: "copy_html",
         code: function() {
             clipboard.write(overlay.link.innerHTML);
         }
@@ -101,19 +102,21 @@ kbd {
     self.mappings.add("d", {
         annotation: "delete target element",
         feature_group: 17,
+        feature: "delete",
         code: function() {
             overlay.link.remove();
             self.exit();
         }
     });
 
-    self.mappings.add("l", {
-        annotation: "learn more about target element",
+    self.mappings.add("b", {
+        annotation: "block target element on this site",
         feature_group: 17,
+        feature: "block_element",
         code: function() {
-            // the element the user picked, which `read_page` serves in place of the
-            // whole page -- as Markdown, so the links and images inside it survive
-            openOmnibar({type: "LLMChat", extra: {picked: toMarkdown(overlay.link)}});
+            if (blocks) {
+                blocks.blockElement(overlay.link);
+            }
             self.exit();
         }
     });
@@ -146,6 +149,7 @@ kbd {
             self.mappings.add("p", {
                 annotation: "select parent element",
                 feature_group: 17,
+                feature: "select_parent",
                 code: function() {
                     const parent = overlay.link.parentElement;
                     if (!parent) {
@@ -179,7 +183,7 @@ kbd {
     return self;
 }
 
-function createHints(insert, normal, clipboard) {
+function createHints(insert, normal, clipboard, blocks) {
     const self = new Mode("Hints");
     const hintsHost = document.createElement("div");
     hintsHost.className = "surfingkeys_hints_host";
@@ -230,7 +234,8 @@ div.hint-scrollable {
     }
 
     hintsHost.shadowRoot.appendChild(hintsStyle);
-    const regionalHints = createRegionalHints(clipboard, createOverlay);
+    const regionalHints = createRegionalHints(clipboard, createOverlay, blocks);
+    self.regional = regionalHints;
 
     let numeric = false;
     /**
@@ -539,6 +544,7 @@ div.hint-scrollable {
     }
 
     function hide() {
+        const onClose = behaviours.onClose || _lastCreateAttrs.onClose;
         // To reset default behaviours here is necessary, as some hint my be hit without creation.
         behaviours = {
             mouseEvents: MOUSE_EVENTS
@@ -555,6 +561,9 @@ div.hint-scrollable {
         shiftKey = false;
         altKey = false;
         self.exit();
+        if (typeof onClose === "function") {
+            onClose();
+        }
     }
 
     function flip() {

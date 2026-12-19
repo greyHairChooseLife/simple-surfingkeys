@@ -108,50 +108,6 @@ function getColor(i) {
     return colors[i];
 }
 
-/**
- * Map the key sequence `lhs` to `rhs` for mode `ctx` in ACE editor.
- *
- * @param {string} lhs a key sequence to replace
- * @param {string} rhs a key sequence to be replaced
- * @param {string} ctx a mode such as `insert`, `normal`.
- *
- * @example aceVimMap('J', ':bn', 'normal');
- */
-function aceVimMap(lhs, rhs, ctx) {
-    dispatchSKEvent("front", ['addVimMap', lhs, rhs, ctx]);
-}
-
-/**
- * Add map key in ACE editor.
- *
- * @param {object} objects multiple objects to define key map in ACE, see more from [ace/keyboard/vim.js](https://github.com/ajaxorg/ace/blob/ec450c03b51aba3724cf90bb133708078d1f3de6/lib/ace/keyboard/vim.js#L927-L1099)
- *
- * @example
- * addVimMapKey(
- *     {
- *         keys: 'n',
- *         type: 'motion',
- *         motion: 'moveByCharacters',
- *         motionArgs: {
- *             forward: false
- *         }
- *     },
- *
- *     {
- *         keys: 'e',
- *         type: 'motion',
- *         motion: 'moveByLines',
- *         motionArgs: {
- *             forward: true,
- *             linewise: true
- *         }
- *     }
- * );
- */
-function addVimMapKey() {
-    dispatchSKEvent("front", ['addVimKeyMap', Array.from(arguments)]);
-}
-
 function isEmptyObject(obj) {
     for (var name in obj) {
         return false;
@@ -288,29 +244,6 @@ function showBanner(msg, timeout) {
  */
 function showPopup(msg) {
     dispatchSKEvent("front", ['showPopup', msg])
-}
-
-/**
- * Send a chat request to the configured LLM provider and stream the response.
- *
- * @param {object[]} messages the messages array, with the first one as the system prompt.
- * @param {function} onChunk a callback on each response chunk.
- * @param {function} [onDone] a callback when the response completes.
- * @returns {boolean} whether the request was started, false if another request is in progress.
- */
-function llmRequest(messages, onChunk, onDone) {
-    if (runtime.bookMessage('llmResponse', (resp) => {
-        if (resp.chunk) {
-            onChunk(resp.chunk);
-        } else if (resp.done) {
-            runtime.releaseMessage('llmResponse');
-            onDone && onDone(resp.message);
-        }
-    })) {
-        RUNTIME("llmRequest", {messages, provider: runtime.conf.defaultLLMProvider});
-        return true;
-    }
-    return false;
 }
 
 function openOmnibar(args) {
@@ -774,31 +707,42 @@ function locateFocusNode(selection) {
     return null;
 }
 
+function isWordCharAt(text, index) {
+    if (index < 0 || index >= text.length) {
+        return false;
+    }
+    return /[\p{L}\p{N}_]/u.test(text[index]);
+}
+
 function getNearestWord(text, offset) {
     var ret = [0, text.length];
-    var nonWord = /\W/;
+    if (!text) {
+        return [0, 0];
+    }
     if (offset < 0) {
         offset = 0;
     } else if (offset >= text.length) {
         offset = text.length - 1;
     }
     var found = true;
-    if (nonWord.test(text[offset])) {
+    if (!isWordCharAt(text, offset)) {
         var delta = 0;
         found = false;
-        while (!found && (offset > delta || (offset + delta) < text.length)) {
+        while (!found && delta < text.length) {
             delta++;
-            found = ((offset - delta) >= 0 && !nonWord.test(text[offset - delta])) || ((offset + delta) < text.length && !nonWord.test(text[offset + delta]));
+            found = isWordCharAt(text, offset - delta) || isWordCharAt(text, offset + delta);
         }
-        offset = ((offset - delta) >= 0 && !nonWord.test(text[offset - delta])) ? (offset - delta) : (offset + delta);
+        if (found) {
+            offset = isWordCharAt(text, offset - delta) ? (offset - delta) : (offset + delta);
+        }
     }
     if (found) {
         var start = offset,
             end = offset;
-        while (start >= 0 && !nonWord.test(text[start])) {
+        while (start >= 0 && isWordCharAt(text, start)) {
             start--;
         }
-        while (end < text.length && !nonWord.test(text[end])) {
+        while (end < text.length && isWordCharAt(text, end)) {
             end++;
         }
         ret = [start + 1, end - start - 1];
@@ -830,30 +774,6 @@ DOMRect.prototype.has = function (x, y, ex, ey) {
     return (y > this.top - ey && y < this.bottom + ey
         && x > this.left - ex && x < this.right + ex);
 };
-
-function initL10n(cb) {
-    const lang = runtime.conf.language || window.navigator.language;
-    if (lang === "en-US") {
-        cb(function(str) {
-            return str;
-        });
-    } else {
-        fetch(chrome.runtime.getURL("pages/l10n.json")).then(function(res) {
-            return res.json();
-        }).then(function(l10n) {
-            if (typeof(l10n[lang]) === "object") {
-                l10n = l10n[lang];
-                cb(function(str) {
-                    return l10n[str] ? l10n[str] : str;
-                });
-            } else {
-                cb(function(str) {
-                    return str;
-                });
-            }
-        });
-    }
-}
 
 String.prototype.format = function() {
     var formatted = this;
@@ -944,10 +864,8 @@ function constructSearchURL(se, word) {
  *
  * @example tabOpenLink('https://github.com/brookhong/Surfingkeys')
  */
-function tabOpenLink(str, simultaneousness) {
-    simultaneousness = simultaneousness || 5;
-
-    var urls;
+function tabOpenLink(str) {
+    let urls;
     if (str.constructor.name === "Array") {
         urls = str;
     } else if (str instanceof NodeList) {
@@ -957,45 +875,18 @@ function tabOpenLink(str, simultaneousness) {
     } else {
         urls = str.trim().split('\n');
     }
-
     urls = urls.map(function(u) {
         return u.trim();
     }).filter(function(u) {
         return u.length > 0;
     });
-
-    if (urls.length > simultaneousness) {
-        dispatchSKEvent("front", ['showDialog', `Do you really want to open all these ${urls.length} links?`, () => {
-            // open the first batch links immediately
-            urls.slice(0, simultaneousness).forEach(function(url) {
-                RUNTIME("openLink", {
-                    tab: {
-                        tabbed: true
-                    },
-                    url: url
-                });
-            });
-            // queue the left for later opening when there is one tab closed.
-            RUNTIME("queueURLs", {
-                urls: urls.slice(simultaneousness)
-            });
-        }]);
-    } else {
-        urls.forEach(function(url) {
-            RUNTIME("openLink", {
-                tab: {
-                    tabbed: true
-                },
-                url: url
-            });
+    urls.forEach(function(url) {
+        RUNTIME("openLink", {
+            tab: {
+                tabbed: true
+            },
+            url
         });
-    }
-}
-////////////////////////////////////////////////////////////////////////////////
-
-function getElements(selectorString) {
-    return listElements(document.body, NodeFilter.SHOW_ELEMENT, function(n) {
-        return n.offsetHeight && n.offsetWidth && n.matches(selectorString);
     });
 }
 
@@ -1087,11 +978,6 @@ NodeList.prototype.hide = function() {
     });
 };
 
-function httpRequest(args, onSuccess) {
-    args.method = "get";
-    RUNTIME("request", args, onSuccess);
-}
-
 const flashElem = createElementWithContent('div', '', {style: "position: fixed; box-shadow: 0px 0px 4px 2px #63b2ff; background: transparent; z-index: 2140000000"});
 function flashPressedLink(link, cb) {
     var rect = getRealRect(link);
@@ -1171,35 +1057,9 @@ function rotateInput(inputs, backward, curr, str) {
     return [curr < list.length ? list[curr] : str, curr];
 }
 
-function attachFaviconToImgSrc(tab, imgEl) {
-    const browserName = getBrowserName();
-    if (browserName === "Chrome") {
-        imgEl.src = chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(tab.url)}`);
-    } else if (browserName.startsWith("Safari")) {
-        imgEl.src = new URL(tab.url).origin + "/favicon.ico";
-    } else {
-        imgEl.src = tab.favIconUrl;
-    }
-}
-
-async function hashString(str, algorithm = 'SHA-256') {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(str);
-    const hashBuffer = await crypto.subtle.digest(algorithm, data);
-
-    // Convert to hex string
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-
-    return hashHex;
-}
-
 export {
-    aceVimMap,
     actionWithSelectionPreserved,
-    addVimMapKey,
     applyUserSettings,
-    attachFaviconToImgSrc,
     constructSearchURL,
     createElementWithContent,
     dispatchMouseEvent,
@@ -1216,7 +1076,6 @@ export {
     getCssSelectorsOfEditable,
     getDocumentOrigin,
     getExtensionOrigin,
-    getElements,
     getLargeElements,
     getRealEdit,
     getRealRect,
@@ -1225,10 +1084,7 @@ export {
     getTextRect,
     getVisibleElements,
     getWordUnderCursor,
-    hashString,
     htmlEncode,
-    httpRequest,
-    initL10n,
     initSKFunctionListener,
     isEditable,
     isElementClickable,
@@ -1236,7 +1092,6 @@ export {
     isElementPartiallyInViewport,
     isInUIFrame,
     listElements,
-    llmRequest,
     locateFocusNode,
     mapInMode,
     openOmnibar,

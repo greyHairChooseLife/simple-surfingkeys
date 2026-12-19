@@ -41,50 +41,6 @@ function createDisabled(normal) {
     return self;
 }
 
-function createLurk(normal) {
-    const self = new Mode("Lurk");
-
-    function enterNormal() {
-        normal.enter();
-        if (window === top) {
-            RUNTIME('setSurfingkeysIcon', {
-                status: "enabled"
-            });
-        }
-    }
-
-    self.mappings = new Trie();
-    self.map_node = self.mappings;
-    self.mappings.add(KeyboardUtils.encodeKeystroke("<Alt-i>"), {
-        annotation: "Enter normal mode",
-        feature_group: 16,
-        code: enterNormal
-    });
-    self.mappings.add("p", {
-        annotation: "Enter ephemeral normal mode to temporarily enable SurfingKeys",
-        feature_group: 16,
-        code: function() {
-            enterNormal();
-            setTimeout(() => {
-                normal.revertToLurk();
-            }, 1000);
-        }
-    });
-
-    // Lurk and Disabled should be mutually exclusive.
-    self.addEventListener('keydown', function(event) {
-        var realTarget = getRealEdit(event);
-        if (!isEditable(realTarget) && event.sk_keyName.length) {
-            Mode.handleMapKey.call(self, event);
-            if (event.sk_stopPropagation) {
-                // keyup event also needs to be suppressed for the key whose keydown has been suppressed.
-                Mode.suppressKeyUp(event.keyCode);
-            }
-        }
-    });
-    return self;
-}
-
 function createPassThrough() {
     var self = new Mode("PassThrough");
     var _autoExit, _timeout;
@@ -141,40 +97,6 @@ function createNormal(insert) {
         _passFocus = pf;
     };
 
-    let _lurk = undefined;
-    self.startLurk = () => {
-        let state = "lurking";
-        if (!_lurk) {
-            self.exit();
-            _lurk = createLurk(self);
-            _lurkMaps.forEach((keymap) => {
-                mapInMode(_lurk, keymap[0], keymap[1]);
-                _lurk.mappings.remove(KeyboardUtils.encodeKeystroke(keymap[1]));
-            });
-            _lurkMaps = undefined;
-            _lurk.enter(0, true);
-        } else if (Mode.getCurrent() !== _lurk) {
-            state = "enabled";
-        }
-        return state;
-    };
-    self.revertToLurk = () => {
-        // peeking exit to keep modes such hints above normal.
-        self.exit(true);
-        if (window === top) {
-            RUNTIME('setSurfingkeysIcon', {
-                status: "lurking"
-            });
-        }
-    };
-    self.getLurkMode = () => {
-        return _lurk;
-    };
-    let _lurkMaps = [];
-    self.addLurkMap = (new_keystroke, old_keystroke) => {
-        _lurkMaps.push([new_keystroke, old_keystroke]);
-    };
-
     var _once = false;
     self.addEventListener('keydown', function(event) {
         var realTarget = getRealEdit(event);
@@ -225,12 +147,7 @@ function createNormal(insert) {
             Mode.finish(self);
             event.sk_stopPropagation = true;
         } else if (event.sk_keyName.length) {
-            var done = Mode.handleMapKey.call(self, event, () => {
-                // revert to lurk only when Esc is not handled and lurk mode available.
-                if (Mode.isSpecialKeyOf("<Esc>", event.sk_keyName) && _lurk) {
-                    self.revertToLurk();
-                }
-            });
+            var done = Mode.handleMapKey.call(self, event);
             if (_once && done) {
                 _once = false;
                 self.exit();
@@ -334,21 +251,6 @@ function createNormal(insert) {
         _once = true;
         self.enter();
     };
-    self.mappings.add(KeyboardUtils.encodeKeystroke("<Alt-i>"), {
-        annotation: "Enter PassThrough mode to temporarily suppress SurfingKeys",
-        feature_group: 0,
-        code: function() {
-            self.passThrough();
-        }
-    });
-    self.mappings.add("p", {
-        annotation: "Enter ephemeral PassThrough mode to temporarily suppress SurfingKeys",
-        feature_group: 0,
-        code: function() {
-            self.passThrough(1000);
-        }
-    });
-
     self.repeats = "";
     var keyHeld = 0;
 
@@ -683,26 +585,8 @@ function createNormal(insert) {
     };
 
     self.setLastKeys = function(key) {
-        if (!this.map_node.meta.repeatIgnore && key.length > 1) {
-            lastKeys = [key];
-            saveLastKeys();
-        }
     };
-
-    function saveLastKeys() {
-        RUNTIME('localData', {
-            data: {
-                lastKeys: lastKeys
-            }
-        });
-    }
-
     self.appendKeysForRepeat = function(mode, keys) {
-        if (lastKeys && lastKeys.length > 0) {
-            // keys for normal mode must be pushed.
-            lastKeys.push('{0}\t{1}'.format(mode, keys));
-            saveLastKeys();
-        }
     };
 
     self.addVIMark = function(mark, url) {
@@ -752,147 +636,8 @@ function createNormal(insert) {
         });
     };
 
-    self.captureElement = function(elm) {
-        RUNTIME('getCaptureSize', null, function(response) {
-            var scale = response.width / window.innerWidth;
-
-            elm.scrollTop = 0;
-            elm.scrollLeft = 0;
-            var lastScrollTop = -1, lastScrollLeft = -1;
-            // hide scrollbars
-            var overflowY = elm.style.overflowY;
-            elm.style.overflowY = "hidden";
-            var overflowX = elm.style.overflowX;
-            elm.style.overflowX = "hidden";
-            // hide borders
-            var borderStyle = elm.style.borderStyle;
-            elm.style.borderStyle = "none";
-            dispatchSKEvent("front", ['toggleStatus', false]);
-
-            var dx = 0, dy = 0, sx, sy, sw, sh, ww, wh, dh = elm.scrollHeight, dw = elm.scrollWidth;
-            if (elm === document.scrollingElement) {
-                ww = window.innerWidth;
-                wh = window.innerHeight;
-                sx = 0;
-                sy = 0;
-            } else {
-                var br = elm.getBoundingClientRect();
-                // visible rectangle
-                var rc = [
-                    Math.max(br.left, 0),
-                    Math.max(br.top, 0),
-                    Math.min(br.right, window.innerWidth),
-                    Math.min(br.bottom, window.innerHeight)
-                ];
-                ww = rc[2] - rc[0];
-                wh = rc[3] - rc[1];
-                sx = rc[0] * scale;
-                sy = rc[1] * scale;
-            }
-            sw = ww * scale;
-            sh = wh * scale;
-
-            var canvas = document.createElement( "canvas" );
-            canvas.width = dw * scale;
-            canvas.height = dh * scale;
-            var ctx = canvas.getContext( "2d" );
-
-            var br = elm.getBoundingClientRect();
-            var img = document.createElement( "img" );
-
-            img.onload = function() {
-                ctx.drawImage(img, sx, sy, sw, sh, dx, dy, sw, sh);
-                if (lastScrollTop === elm.scrollTop) {
-                    if (lastScrollLeft === elm.scrollLeft) {
-                        // done
-                        dispatchSKEvent("front", ['toggleStatus', true]);
-                        showPopup("<img src='{0}' />".format(canvas.toDataURL( "image/png" )));
-                        // restore overflow
-                        elm.style.overflowY = overflowY;
-                        elm.style.overflowX = overflowX;
-                        // restore borders
-                        elm.style.borderStyle = borderStyle;
-                    } else {
-                        lastScrollTop = -1;
-                        elm.scrollTop = 0;
-                        dy = 0;
-                        lastScrollLeft = elm.scrollLeft;
-                        if (elm.scrollLeft + 2 * ww < dw) {
-                            elm.scrollLeft += ww;
-                            dx += ww * scale;
-                        } else {
-                            elm.scrollLeft += dw % ww;
-                            dx = elm.scrollLeft * scale;
-                        }
-                        setTimeout(function() {
-                            RUNTIME('captureVisibleTab', null, function(response) {
-                                img.src = response.dataUrl;
-                            });
-                        }, 1000);
-                    }
-                } else {
-                    lastScrollTop = elm.scrollTop;
-                    if (elm.scrollTop + 2 * wh < dh) {
-                        elm.scrollTop += wh;
-                        dy += wh * scale;
-                    } else {
-                        elm.scrollTop += dh % wh;
-                        dy = elm.scrollTop * scale;
-                    }
-                    setTimeout(function() {
-                        RUNTIME('captureVisibleTab', null, function(response) {
-                            img.src = response.dataUrl;
-                        });
-                    }, 1000);
-                }
-            };
-
-            // wait 500 millisecond for keystrokes of Surfingkeys to hide
-            setTimeout(function() {
-                RUNTIME('captureVisibleTab', null, function(response) {
-                    img.src = response.dataUrl;
-                });
-            }, 500);
-
-        });
-    };
-
-    self.mappings.add("yG", {
-        annotation: "Capture current full page",
-        feature_group: 7,
-        code: function() {
-            self.captureElement(document.scrollingElement);
-        }
-    });
-    self.mappings.add("yS", {
-        annotation: "Capture scrolling element",
-        feature_group: 7,
-        code: function() {
-            var scrollNode = document.scrollingElement;
-            initScrollIndex();
-            if (scrollNodes.length > 0) {
-                scrollNode = scrollNodes[scrollIndex];
-            }
-            self.captureElement(scrollNode);
-        }
-    });
-
-    self.mappings.add("cS", {
-        annotation: "Reset scroll target",
-        feature_group: 2,
-        code: function() {
-            scrollNodes = null;
-            initScrollIndex();
-            if (scrollNodes.length > 0) {
-                var scrollNode = scrollNodes[scrollIndex];
-                self.highlightElement(scrollNode);
-            }
-        }
-    });
-
     const bindScrollForHints = (action) => {
         const f = self.scroll.bind(self, action);
-        // indicate that the key bound with this function is a key to scroll page and can be used to scroll in Hints mode.
         f.isSKScrollInHints = true;
         return f;
     };
@@ -901,132 +646,80 @@ function createNormal(insert) {
         return bound && bound.meta && bound.meta.code && bound.meta.code.isSKScrollInHints;
     };
 
-    self.mappings.add("e", {
-        annotation: "Scroll half page up",
-        feature_group: 2,
-        repeatIgnore: true,
-        code: self.scroll.bind(self, "pageUp")
-    });
-    self.mappings.add("U", {
-        annotation: "Scroll full page up",
-        feature_group: 2,
-        repeatIgnore: true,
-        code: self.scroll.bind(self, "fullPageUp")
-    });
-    self.mappings.add("d", {
-        annotation: "Scroll half page down",
-        feature_group: 2,
-        repeatIgnore: true,
-        code: self.scroll.bind(self, "pageDown")
-    });
-    self.mappings.add("P", {
-        annotation: "Scroll full page down",
-        feature_group: 2,
-        repeatIgnore: true,
-        code: self.scroll.bind(self, "fullPageDown")
-    });
-    self.mappings.add("gg", {
-        annotation: "Scroll to the top of the page",
-        feature_group: 2,
-        repeatIgnore: true,
-        code: self.scroll.bind(self, "top")
-    });
-    self.mappings.add("G", {
-        annotation: "Scroll to the bottom of the page",
-        feature_group: 2,
-        repeatIgnore: true,
-        code: bindScrollForHints("bottom")
-    });
     self.mappings.add("j", {
         annotation: "Scroll down",
         feature_group: 2,
+        feature: "scroll_down",
         repeatIgnore: true,
         code: bindScrollForHints("down")
     });
     self.mappings.add("k", {
         annotation: "Scroll up",
         feature_group: 2,
+        feature: "scroll_up",
         repeatIgnore: true,
         code: bindScrollForHints("up")
     });
     self.mappings.add("h", {
         annotation: "Scroll left",
         feature_group: 2,
+        feature: "scroll_left",
         repeatIgnore: true,
         code: bindScrollForHints("left")
     });
     self.mappings.add("l", {
         annotation: "Scroll right",
         feature_group: 2,
+        feature: "scroll_right",
         repeatIgnore: true,
         code: bindScrollForHints("right")
     });
-    self.mappings.add("0", {
-        annotation: "Scroll all the way to the left",
+    self.mappings.add("d", {
+        annotation: "Scroll half page down",
         feature_group: 2,
+        feature: "scroll_half_page_down",
         repeatIgnore: true,
-        code: bindScrollForHints("leftmost")
+        code: self.scroll.bind(self, "pageDown")
     });
-    self.mappings.add("$", {
-        annotation: "Scroll all the way to the right",
+    self.mappings.add("u", {
+        annotation: "Scroll half page up",
         feature_group: 2,
+        feature: "scroll_half_page_up",
         repeatIgnore: true,
-        code: bindScrollForHints("rightmost")
+        code: self.scroll.bind(self, "pageUp")
     });
-    self.mappings.add("%", {
-        annotation: "Scroll to percentage of current page",
+    self.mappings.add("gg", {
+        annotation: "Scroll to the top of the page",
         feature_group: 2,
+        feature: "scroll_top",
         repeatIgnore: true,
-        code: self.scroll.bind(self, "byRatio")
+        code: self.scroll.bind(self, "top")
+    });
+    self.mappings.add("G", {
+        annotation: "Scroll to the bottom of the page",
+        feature_group: 2,
+        feature: "scroll_bottom",
+        repeatIgnore: true,
+        code: bindScrollForHints("bottom")
     });
     self.mappings.add("cs", {
         annotation: "Change scroll target",
         feature_group: 2,
+        feature: "scroll_target_cycle",
         repeatIgnore: true,
         code: function() {
             changeScrollTarget();
         }
     });
-
     self.mappings.add("/", {
         annotation: "Find in current page",
         feature_group: 9,
+        feature: "find_open",
         repeatIgnore: true,
         code: function() {
             dispatchSKEvent("front", ['openFinder']);
         }
     });
-
-    self.mappings.add("E", {
-        annotation: "Go one tab left",
-        feature_group: 3,
-        repeatIgnore: true,
-        repeatNoThrottling: true,
-        code: function() {
-            RUNTIME("previousTab");
-        }
-    });
-    self.mappings.add("R", {
-        annotation: "Go one tab right",
-        feature_group: 3,
-        repeatIgnore: true,
-        repeatNoThrottling: true,
-        code: function() {
-            RUNTIME("nextTab");
-        }
-    });
-
-    function _onMouseUp(event) {
-        if (runtime.conf.mouseSelectToQuery.indexOf(window.origin) !== -1
-            && !isElementClickable(event.target)
-            && !event.target.matches(".cm-matchhighlight")) {
-            // perform inline query after 1 ms
-            // to avoid calling on selection collapse
-            setTimeout(() => {
-                dispatchSKEvent("front", ['querySelectedWord']);
-            }, 1);
-        }
-    }
 
     var _disabled = null;
     self.disable = function(onElement) {
@@ -1036,7 +729,6 @@ function createNormal(insert) {
         }
         _disabled.activatedOnElement = onElement;
         dispatchSKEvent("observer", ['turnOff']);
-        document.removeEventListener("mouseup", _onMouseUp);
     };
 
     self.enable = function() {
@@ -1044,7 +736,6 @@ function createNormal(insert) {
             _disabled.exit();
             _disabled = null;
         }
-        document.addEventListener("mouseup", _onMouseUp);
     };
     self.enable();
 

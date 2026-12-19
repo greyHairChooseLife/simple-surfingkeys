@@ -479,31 +479,36 @@ div.sk_tab_group_header>div {
 #sk_bubble {
     position: absolute;
     padding: 9px;
-    border: 1px solid #999;
+    min-width: 120px;
+    box-sizing: border-box;
+    border: 1px solid #c9b98a;
     border-radius: 4px;
     box-shadow: 0 0 20px rgba(0,0,0,0.5);
     color: #222;
-    background-color: #ffd;
+    background-color: #FFFDD0;
     z-index: 2147483000;
     font-size: 14px;
 }
+#sk_bubble.sk_theme,
+#sk_bubble {
+    background-color: #FFFDD0 !important;
+    border-color: #c9b98a !important;
+    color: #222 !important;
+}
 #sk_bubble .sk_bubble_content {
-    overflow-y: scroll;
-    background-size: 3px 100%;
-    background-position: 100%;
-    background-repeat: no-repeat;
+    overflow-y: auto;
+    scrollbar-width: none;
+    color: #222 !important;
 }
-.sk_scroller_indicator_top {
-    background-image: linear-gradient(rgb(0, 0, 0), transparent);
+#sk_bubble .sk_bubble_content::-webkit-scrollbar {
+    display: none;
 }
-.sk_scroller_indicator_middle {
-    background-image: linear-gradient(transparent, rgb(0, 0, 0), transparent);
+#sk_bubble .sk_bubble_content * {
+    color: #222 !important;
 }
-.sk_scroller_indicator_bottom {
-    background-image: linear-gradient(transparent, rgb(0, 0, 0));
-}
+#sk_bubble.sk_theme *,
 #sk_bubble * {
-    color: #000 !important;
+    color: #222 !important;
 }
 div.sk_arrow>div:nth-of-type(1) {
     left: 0;
@@ -528,11 +533,11 @@ div.sk_arrow>div:nth-of-type(2) {
     background: transparent;
 }
 div.sk_arrow[dir=down]>div:nth-of-type(2) {
-    border-top: 10px solid #ffd;
+    border-top: 10px solid #FFFDD0;
 }
 div.sk_arrow[dir=up]>div:nth-of-type(2) {
     top: 2px;
-    border-bottom: 10px solid #ffd;
+    border-bottom: 10px solid #FFFDD0;
 }
 .ace_editor.ace_autocomplete {
     z-index: 2147483300 !important;

@@ -1,4 +1,9 @@
 import Trie from './trie';
+import {
+    isTranslationActive,
+    getTranslationText,
+    endTranslation,
+} from './translation.js';
 import { RUNTIME, dispatchSKEvent, runtime } from './runtime.js';
 import Mode from './mode';
 import KeyboardUtils from './keyboardUtils';
@@ -41,22 +46,17 @@ function createVisual(clipboard, hints) {
                 visualf = 0;
             }
         } else if (event.sk_keyName.length) {
+            if (isTranslationActive() && event.key === "y" && !event.ctrlKey && !event.altKey && !event.metaKey && copyTranslated()) {
+                event.sk_stopPropagation = true;
+                event.sk_suppressed = true;
+                return;
+            }
             Mode.handleMapKey.call(self, event);
             if (event.sk_stopPropagation) {
                 event.sk_suppressed = true;
             } else if (Mode.isSpecialKeyOf("<Esc>", event.sk_keyName)) {
-                if (state > 1) {
-                    self.hideCursor();
-                    selection.collapse(selection.anchorNode, selection.anchorOffset);
-                    self.showCursor();
-                } else {
-                    self.visualClear();
-                    self.exit();
-                }
-                if (state > 0) {
-                    state--;
-                }
-                _onStateChange();
+                self.hideCursor();
+                self.exit();
                 event.sk_stopPropagation = true;
                 event.sk_suppressed = true;
             }
@@ -112,9 +112,19 @@ function createVisual(clipboard, hints) {
             });
         }
     };
+    function selectionKey() {
+        const s = document.getSelection();
+        if (!s) return "";
+        return [s.anchorNode, s.anchorOffset, s.focusNode, s.focusOffset, s.toString()].join("|");
+    }
+
     self.addEventListener('selectionchange', function(event) {
         clearSelectionMark();
         selectionMark_ = createSelectionMark(selection.anchorNode, selection.anchorOffset, selection.focusNode, selection.focusOffset);
+        const key = selectionKey();
+        if (isTranslationActive() && key !== lastSelectionText) {
+            clearTranslationState();
+        }
     });
 
     self.mappings = new Trie();
@@ -270,6 +280,9 @@ function createVisual(clipboard, hints) {
         annotation: "Copy selected text",
         feature_group: 9,
         code: function() {
+            if (copyTranslated()) {
+                return;
+            }
             var pos = [selection.focusNode, selection.focusOffset];
             clipboard.write(selection.toString());
             if (runtime.conf.modeAfterYank === "Caret") {
@@ -290,9 +303,13 @@ function createVisual(clipboard, hints) {
             self.star();
         }
     });
-    function clickLink(element, shiftKey) {
+    function clickLink(element, tabbed) {
         flashPressedLink(element, () => {
-            dispatchMouseEvent(element, ['click'], {shiftKey});
+            const modifiers = {};
+            if (tabbed) {
+                modifiers[(navigator.platform.indexOf("Mac") !== -1) ? "metaKey" : "ctrlKey"] = true;
+            }
+            dispatchMouseEvent(element, ['click'], modifiers);
         });
     }
     self.mappings.add(KeyboardUtils.encodeKeystroke("<Enter>"), {
@@ -303,7 +320,7 @@ function createVisual(clipboard, hints) {
         }
     });
     self.mappings.add(KeyboardUtils.encodeKeystroke("<Shift-Enter>"), {
-        annotation: "Click on node under cursor.",
+        annotation: "Click on node under cursor in new tab.",
         feature_group: 9,
         code: function() {
             clickLink(selection.focusNode.parentNode, true);
@@ -414,6 +431,7 @@ function createVisual(clipboard, hints) {
     var selection = document.getSelection(),
         matches = [],
         currentOccurrence = 0,
+        lastSelectionText = "",
         state = 0,
         status = ['', 'Caret', 'Range'],
         mark_template = document.createElement("div"),
@@ -592,12 +610,59 @@ function createVisual(clipboard, hints) {
         document.getSelection().empty();
     };
 
+    function clearTranslationState() {
+        if (isTranslationActive()) {
+            endTranslation();
+            dispatchSKEvent("front", ['hideBubble']);
+        }
+        lastSelectionText = "";
+    }
+
+    function clearSelection() {
+        try {
+            selection.removeAllRanges();
+        } catch (e) {
+            if (selection.empty) selection.empty();
+        }
+        lastSelectionText = "";
+    }
+
+    function copyTranslated() {
+        const translated = getTranslationText();
+        if (!translated) {
+            return false;
+        }
+        const pos = [selection.focusNode, selection.focusOffset];
+        clipboard.write(translated);
+        clearTranslationState();
+        if (runtime.conf.modeAfterYank === "Caret") {
+            selection.setPosition(pos[0], pos[1]);
+            self.showCursor();
+            state = 1;
+            _onStateChange();
+        } else if (runtime.conf.modeAfterYank === "Normal") {
+            if (state === 2) {
+                state = 2;
+                self.toggle();
+            } else {
+                self.hideCursor();
+                self.exit();
+            }
+        }
+        return true;
+    }
+
     self.onEnter = function() {
+        lastSelectionText = selectionKey();
         _incState();
     };
 
     self.onExit = function() {
+        clearTranslationState();
+        clearSelection();
+        state = 0;
         self.visualClear();
+        _onStateChange();
     };
 
     function _onStateChange() {
@@ -622,14 +687,31 @@ function createVisual(clipboard, hints) {
             case 1:
                 selection.extend(selection.anchorNode, selection.anchorOffset);
                 _incState();
+                lastSelectionText = selectionKey();
                 break;
             case 2:
                 self.hideCursor();
-                selection.collapse(selection.focusNode, selection.focusOffset);
                 self.exit();
-                _incState();
                 break;
             default:
+                clearTranslationState();
+                if (selection.type === "Range" && selection.toString().trim().length > 0) {
+                    self.enter();
+                    state = 2;
+                    _onStateChange();
+                    self.showCursor();
+                    lastSelectionText = selectionKey();
+                    break;
+                }
+                if (selection.type === "Caret" && selection.anchorNode
+                    && selection.anchorNode.nodeType === Node.TEXT_NODE) {
+                    self.enter();
+                    state = 1;
+                    _onStateChange();
+                    self.showCursor();
+                    lastSelectionText = selectionKey();
+                    break;
+                }
                 hints.create(runtime.conf.textAnchorPat, function (element) {
                     setTimeout(function () {
                         selection.setPosition(element[0], element[1]);
@@ -643,6 +725,7 @@ function createVisual(clipboard, hints) {
                             _incState();
                         }
                         self.showCursor();
+                        lastSelectionText = selectionKey();
                     }, 0);
                 });
                 break;
