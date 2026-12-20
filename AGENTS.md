@@ -20,3 +20,7 @@ This is a personal fork of Surfingkeys. Keep the code small and direct.
 - The native host reads config.toml, theme.css, hints.css and visual.css from `~/.config/surfingkeys/`.
 - Build: `npm run build:prod` and `browser=firefox npm run build:prod`.
 - Do not add user JavaScript config back. The config file stays declarative TOML.
+
+## Permanent Firefox install
+
+- After changes, the user may ask to update the permanent Firefox install. Bump the version, build the Firefox XPI, and hand it to the user to install in Developer Edition.
