@@ -19,6 +19,9 @@ function modifyManifest(browser, mode, buffer) {
                 }
             };
         }
+        manifest.chrome_url_overrides = {
+            newtab: "pages/newtab.html"
+        };
     } else {
         // chromium family
         manifest.manifest_version = 3;
@@ -61,6 +64,7 @@ module.exports = (env, argv) => {
     };
     const copyPatterns = [
         { from: 'src/content_scripts/ui/frontend.html', to: 'pages' },
+        { from: 'src/content_scripts/ui/newtab.html', to: 'pages' },
         { from: 'src/content_scripts/ui/frontend.css', to: 'pages' },
         { from: 'src/icons', to: 'icons' },
         { from: 'src/content_scripts/content.css', to: 'content.css' },
