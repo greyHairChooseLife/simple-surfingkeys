@@ -323,6 +323,22 @@ function createFront(insert, normal, hints, visual) {
         toggleStatus: self.toggleStatus,
     });
 
+    _actions['bookmarkTitleConfirmed'] = function(message) {
+        RUNTIME('createBookmark', {page: {url: message.url, title: message.title}}, function(resp) {
+            let content;
+            if (resp && resp.error) {
+                content = "Bookmark failed: " + resp.error;
+            } else if (resp && resp.existed) {
+                content = "Already bookmarked: " + (resp.folder || "");
+            } else if (resp && resp.bookmark) {
+                content = "Bookmarked: " + (resp.folder || "");
+            }
+            if (content) {
+                self.command({action: 'showBanner', content});
+            }
+        });
+    };
+
     _actions["visualUpdate"] = function(message) {
         clearPendingQuery();
         _pendingQuery = setTimeout(function() {

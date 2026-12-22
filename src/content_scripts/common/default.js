@@ -186,19 +186,13 @@ export default function(api, clipboard, insert, normal, hints, visual, front, ex
         front.openOmnibar({type: "History", tabbed: false});
     });
     bindNormal('add_bookmark', 'ab', '#8Bookmark current page', function() {
-        RUNTIME('createBookmark', {
-            page: {
+        front.openOmnibar({
+            type: 'BookmarkTitle',
+            tabbed: false,
+            extra: {
                 url: window.location.href,
                 title: document.title,
-            }
-        }, function(resp) {
-            if (resp && resp.error) {
-                showBanner("Bookmark failed: " + resp.error);
-            } else if (resp && resp.existed) {
-                showBanner("Already bookmarked: " + (resp.folder || ""));
-            } else if (resp && resp.bookmark) {
-                showBanner("Bookmarked: " + (resp.folder || ""));
-            }
+            },
         });
     });
 

@@ -472,6 +472,7 @@ function createOmnibar(front, clipboard) {
     self.addHandler('SearchEngine', searchEngine);
     self.addHandler('Windows', OpenWindows(self, front));
     self.addHandler('PageLinks', OpenPageLinks(self));
+    self.addHandler('BookmarkTitle', OpenBookmarkTitle(self, front));
 
     self.getHistoryCacheSize = () => runtime.conf.omnibarHistoryCacheSize;
 
@@ -628,6 +629,30 @@ function OpenPageLinks(omnibar) {
     };
     self.onInput = function() {
         listFiltered();
+    };
+    return self;
+}
+
+function OpenBookmarkTitle(omnibar, front) {
+    const self = {
+        prompt: `Bookmark title${separatorHtml}`
+    };
+    let saved = {};
+    self.onOpen = function(extra) {
+        saved = extra || {};
+        omnibar.input.value = saved.title || "";
+        omnibar.input.placeholder = "";
+        omnibar.input.select();
+        setSanitizedContent(omnibar.resultsDiv, "");
+    };
+    self.onEnter = function() {
+        const title = omnibar.input.value.trim() || saved.title || "";
+        front.contentCommand({
+            action: 'bookmarkTitleConfirmed',
+            url: saved.url || "",
+            title,
+        });
+        return true;
     };
     return self;
 }

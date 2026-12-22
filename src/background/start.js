@@ -340,16 +340,26 @@ function resolveBookmarkFolder(path) {
             const first = parts[0].toLowerCase();
             let current = roots.find((r) => (r.title || "").toLowerCase() === first);
             if (!current) {
+                // Well-known roots differ per browser: Chrome uses ids
+                // "1"/"2"/"3" under "Bookmarks bar", Firefox uses
+                // "toolbar_____"/"unfiled_____"/"mobile________".
                 const aliases = {
-                    "bookmarks bar": "1",
-                    "bookmark bar": "1",
-                    "other bookmarks": "2",
-                    "other": "2",
-                    "mobile bookmarks": "3",
-                    "mobile": "3",
+                    "bookmarks bar": {ids: ["1", "toolbar_____"], titles: ["bookmarks bar", "bookmarks toolbar"]},
+                    "bookmark bar": {ids: ["1", "toolbar_____"], titles: ["bookmarks bar", "bookmarks toolbar"]},
+                    "bookmarks toolbar": {ids: ["1", "toolbar_____"], titles: ["bookmarks bar", "bookmarks toolbar"]},
+                    "toolbar": {ids: ["toolbar_____"], titles: ["bookmarks toolbar", "toolbar"]},
+                    "other bookmarks": {ids: ["2", "unfiled_____"], titles: ["other bookmarks", "unfiled"]},
+                    "other": {ids: ["2", "unfiled_____"], titles: ["other bookmarks", "unfiled"]},
+                    "bookmarks menu": {ids: ["menu________"], titles: ["bookmarks menu", "menu"]},
+                    "menu": {ids: ["menu________"], titles: ["bookmarks menu", "menu"]},
+                    "mobile bookmarks": {ids: ["3", "mobile________"], titles: ["mobile bookmarks", "mobile"]},
+                    "mobile": {ids: ["3", "mobile________"], titles: ["mobile bookmarks", "mobile"]},
                 };
-                const id = aliases[first];
-                if (id) current = roots.find((r) => r.id === id);
+                const alias = aliases[first];
+                if (alias) {
+                    current = roots.find((r) => alias.ids.includes(r.id)
+                        || alias.titles.includes((r.title || "").toLowerCase()));
+                }
             }
             if (!current) {
                 reject(new Error("bookmark folder not found: " + parts[0]));
