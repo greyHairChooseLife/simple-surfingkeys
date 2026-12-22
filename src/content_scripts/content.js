@@ -214,6 +214,12 @@ function start() {
     if (window === top) {
         const modes = _initModules();
         _initContent(modes);
+        // Start the frontend iframe now for the visible tab. The background's
+        // tabActivated message can arrive before this listener exists on a new
+        // tab, which would defer iframe creation until the first keypress.
+        if (document.visibilityState === 'visible') {
+            modes.front.attach();
+        }
         runtime.on('tabActivated', function() {
             modes.front.attach();
         });

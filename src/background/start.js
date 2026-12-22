@@ -133,6 +133,8 @@ let config = clone(DEFAULT_CONFIG);
 let styleContents = {theme: "", hints: "", visual: ""};
 let configStamp = null;
 let configCacheLoaded = false;
+let configStoredCache = false;
+let configPrimed = false;
 let configError = "";
 let configLoadPromise = null;
 let lastStatAt = 0;
@@ -148,6 +150,7 @@ async function ensureConfigCacheLoaded() {
         if (cache) {
             if (cache.config) {
                 config = mergeConfig(cache.config);
+                configStoredCache = true;
             }
             if (cache.styles) {
                 styleContents = {
@@ -170,10 +173,15 @@ function currentConfigResponse() {
     };
 }
 
+const CONFIG_STAT_TTL_MS = 5000;
+
 async function refreshConfig(force) {
     await ensureConfigCacheLoaded();
     if (!force && configLoadPromise) {
         return configLoadPromise;
+    }
+    if (!force && lastStatAt && Date.now() - lastStatAt < CONFIG_STAT_TTL_MS) {
+        return;
     }
     configLoadPromise = (async () => {
         try {
@@ -224,6 +232,7 @@ async function refreshConfig(force) {
         await configLoadPromise;
     } finally {
         configLoadPromise = null;
+        configPrimed = true;
     }
 }
 
@@ -411,8 +420,18 @@ function sendScrollToTab(tabId) {
 const self = {};
 
 self.getConfig = function(message, sender, sendResponse) {
-    refreshConfig().then(() => {
+    // Respond from the storage cache first; the native refresh runs in the
+    // background and broadcasts settingsUpdated if the files changed. Only
+    // the first run ever, with no stored cache, waits for the native read so
+    // the first applyConfig carries real settings and styles.
+    ensureConfigCacheLoaded().then(async () => {
+        if (!configStoredCache && !configPrimed) {
+            await refreshConfig();
+            _response(message, sendResponse, currentConfigResponse());
+            return;
+        }
         _response(message, sendResponse, currentConfigResponse());
+        void refreshConfig();
     });
 };
 
@@ -1068,6 +1087,18 @@ function notifyTabActivated(tabId) {
 chrome.tabs.onActivated.addListener((activeInfo) => {
     notifyTabActivated(activeInfo.tabId);
 });
+
+// Browser-level tab shortcuts: these fire even when page content has no
+// keyboard focus (for example a fresh new tab), unlike the page mappings.
+if (chrome.commands && chrome.commands.onCommand) {
+    chrome.commands.onCommand.addListener((command) => {
+        if (command === "native_tab_previous") {
+            getActiveTab((tab) => _nextTab(tab, -1));
+        } else if (command === "native_tab_next") {
+            getActiveTab((tab) => _nextTab(tab, 1));
+        }
+    });
+}
 
 // Warm the cache on startup, if possible.
 ensureConfigCacheLoaded();

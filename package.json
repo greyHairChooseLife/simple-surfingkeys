@@ -1,6 +1,6 @@
 {
   "name": "surfingkeys-personal",
-  "version": "1.19.8",
+  "version": "1.19.15",
   "description": "Personal keyboard-driven browsing extension, based on Surfingkeys.",
   "main": "background.js",
   "scripts": {

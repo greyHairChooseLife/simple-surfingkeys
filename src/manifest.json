@@ -15,6 +15,20 @@
         },
         "default_title": "Surfingkeys"
     },
+    "commands": {
+        "native_tab_previous": {
+            "suggested_key": {
+                "default": "Alt+H"
+            },
+            "description": "Select previous tab (browser-level)"
+        },
+        "native_tab_next": {
+            "suggested_key": {
+                "default": "Alt+L"
+            },
+            "description": "Select next tab (browser-level)"
+        }
+    },
     "author": "brook hong",
     "permissions": [
         "nativeMessaging",
