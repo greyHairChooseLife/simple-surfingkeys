@@ -114,6 +114,7 @@ Normal mode:
 | `/` `n` `N` `*` | find, next, previous, find selection |
 | `m` `'` | vim mark add/jump |
 | `o` | omnibar: open tabs, or typed URL/query |
+| `;u` | omnibar: edit current URL (Enter current tab, Shift+Enter new tab) |
 | `O` | omnibar: all links on current page |
 | `b` `H` | flat bookmarks / history omnibar (Enter current tab, Shift+Enter new tab) |
 | `ab` | bookmark current page into the configured folder |

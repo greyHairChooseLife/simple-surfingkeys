@@ -102,6 +102,7 @@ export const DEFAULT_CONFIG = {
             mark_add: "m",
             mark_jump: "'",
             url_open_current: "o",
+            url_edit_current: ";u",
             bookmarks_open: "b",
             add_bookmark: "ab",
             delete_bookmark: ";db",

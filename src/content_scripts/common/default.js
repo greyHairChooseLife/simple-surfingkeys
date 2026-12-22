@@ -179,6 +179,9 @@ export default function(api, clipboard, insert, normal, hints, visual, front, ex
     bindNormal('url_open_current', 'o', '#8Open URL in current tab', function() {
         front.openOmnibar({type: "URLs", tabbed: false});
     });
+    bindNormal('url_edit_current', ';u', '#8Edit current URL', function() {
+        front.openOmnibar({type: "CurrentURL", tabbed: false, pref: window.location.href});
+    });
     bindNormal('bookmarks_open', 'b', '#8Open a bookmark', function() {
         front.openOmnibar({type: "Bookmarks", tabbed: false});
     });

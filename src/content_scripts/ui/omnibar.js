@@ -416,6 +416,7 @@ function createOmnibar(front, clipboard) {
         self.enter();
         if (args.pref) {
             self.input.value = args.pref;
+            self.input.setSelectionRange(self.input.value.length, self.input.value.length);
         }
         self.resultsDiv.className = "";
         handler.onOpen && handler.onOpen(args.extra);
@@ -472,6 +473,7 @@ function createOmnibar(front, clipboard) {
     self.addHandler('SearchEngine', searchEngine);
     self.addHandler('Windows', OpenWindows(self, front));
     self.addHandler('PageLinks', OpenPageLinks(self));
+    self.addHandler('CurrentURL', OpenCurrentURL(self));
     self.addHandler('BookmarkTitle', OpenBookmarkTitle(self, front));
 
     self.getHistoryCacheSize = () => runtime.conf.omnibarHistoryCacheSize;
@@ -629,6 +631,21 @@ function OpenPageLinks(omnibar) {
     };
     self.onInput = function() {
         listFiltered();
+    };
+    return self;
+}
+
+function OpenCurrentURL(omnibar) {
+    const self = {
+        prompt: separatorHtml
+    };
+    self.onEnter = function() {
+        const url = omnibar.input.value.trim();
+        if (!url) {
+            return false;
+        }
+        omnibar.openURL(url, this.tabbed, this.activeTab);
+        return this.activeTab;
     };
     return self;
 }
